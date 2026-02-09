@@ -63,8 +63,8 @@ export default function Auth() {
         <form onSubmit={handleSubmit} className="space-y-5 text-left">
           {mode === "signup" && (
             <div className="space-y-2">
-              <Label htmlFor="displayName">Your Name</Label>
-              <Input id="displayName" placeholder="Enter your name" value={displayName} onChange={(e) => setDisplayName(e.target.value)} className="bg-card" />
+              <Label htmlFor="displayName">Full Name</Label>
+              <Input id="displayName" placeholder="Enter your full name" value={displayName} onChange={(e) => setDisplayName(e.target.value)} className="bg-card" />
             </div>
           )}
           <div className="space-y-2">

@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useRef } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { X, ChevronLeft, ChevronRight } from "lucide-react";
 
@@ -11,9 +11,32 @@ interface ImageGalleryProps {
 
 export function ImageGallery({ images, initialIndex, open, onClose }: ImageGalleryProps) {
   const [current, setCurrent] = useState(initialIndex);
+  const touchStart = useRef<number | null>(null);
+  const touchEnd = useRef<number | null>(null);
+  const minSwipeDistance = 50;
 
   const prev = () => setCurrent((c) => (c - 1 + images.length) % images.length);
   const next = () => setCurrent((c) => (c + 1) % images.length);
+
+  const onTouchStart = (e: React.TouchEvent) => {
+    touchEnd.current = null;
+    touchStart.current = e.targetTouches[0].clientX;
+  };
+
+  const onTouchMove = (e: React.TouchEvent) => {
+    touchEnd.current = e.targetTouches[0].clientX;
+  };
+
+  const onTouchEnd = () => {
+    if (!touchStart.current || !touchEnd.current) return;
+    const distance = touchStart.current - touchEnd.current;
+    if (Math.abs(distance) >= minSwipeDistance) {
+      if (distance > 0) next();
+      else prev();
+    }
+    touchStart.current = null;
+    touchEnd.current = null;
+  };
 
   if (!open) return null;
 
@@ -61,8 +84,11 @@ export function ImageGallery({ images, initialIndex, open, onClose }: ImageGalle
           transition={{ duration: 0.2 }}
           src={images[current]}
           alt=""
-          className="max-h-[85vh] max-w-[90vw] rounded-lg object-contain"
+          className="max-h-[85vh] max-w-[90vw] rounded-lg object-contain touch-pan-y"
           onClick={(e) => e.stopPropagation()}
+          onTouchStart={onTouchStart}
+          onTouchMove={onTouchMove}
+          onTouchEnd={onTouchEnd}
         />
 
         {images.length > 1 && (

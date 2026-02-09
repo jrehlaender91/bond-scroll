@@ -1,6 +1,6 @@
 import { useState, useEffect } from "react";
 import { motion } from "framer-motion";
-import { Heart, Mail, Check, Loader2 } from "lucide-react";
+import { Heart, Mail, Check, Loader2, LogOut, RefreshCw } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -9,7 +9,7 @@ import { useToast } from "@/hooks/use-toast";
 import { supabase } from "@/integrations/supabase/client";
 
 export function PartnerLink() {
-  const { user, profile, refreshProfile } = useAuth();
+  const { user, profile, refreshProfile, signOut } = useAuth();
   const { toast } = useToast();
   const [partnerEmail, setPartnerEmail] = useState("");
   const [sending, setSending] = useState(false);
@@ -91,7 +91,10 @@ export function PartnerLink() {
   };
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-background p-4">
+    <div className="relative flex min-h-screen items-center justify-center bg-background p-4">
+      <Button variant="ghost" size="icon" onClick={signOut} title="Sign out" className="absolute right-4 top-4">
+        <LogOut className="h-4 w-4" />
+      </Button>
       <motion.div
         initial={{ opacity: 0, y: 20 }}
         animate={{ opacity: 1, y: 0 }}
@@ -140,6 +143,15 @@ export function PartnerLink() {
                 <li>They accept — and you're linked! 💕</li>
               </ol>
             </div>
+            <Button
+              variant="outline"
+              size="sm"
+              className="w-full mt-2"
+              onClick={() => setSentInvite(null)}
+            >
+              <RefreshCw className="mr-2 h-3 w-3" />
+              Send to a different email
+            </Button>
           </div>
         )}
 

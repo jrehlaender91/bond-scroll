@@ -2,6 +2,17 @@ import { motion } from "framer-motion";
 import { MapPin, Calendar, Trash2, Pencil } from "lucide-react";
 import { format } from "date-fns";
 import type { MomentWithImages } from "@/hooks/useMoments";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+  AlertDialogTrigger,
+} from "@/components/ui/alert-dialog";
 
 interface MomentCardProps {
   moment: MomentWithImages;
@@ -55,13 +66,33 @@ export function MomentCard({ moment, index, onDelete, onEdit }: MomentCardProps)
           >
             <Pencil className="h-4 w-4" />
           </button>
-          <button
-            onClick={() => onDelete(moment.id)}
-            className="hover:text-destructive"
-            aria-label="Delete moment"
-          >
-            <Trash2 className="h-4 w-4" />
-          </button>
+          <AlertDialog>
+            <AlertDialogTrigger asChild>
+              <button
+                className="hover:text-destructive"
+                aria-label="Delete moment"
+              >
+                <Trash2 className="h-4 w-4" />
+              </button>
+            </AlertDialogTrigger>
+            <AlertDialogContent>
+              <AlertDialogHeader>
+                <AlertDialogTitle>Delete "{moment.title}"?</AlertDialogTitle>
+                <AlertDialogDescription>
+                  This moment and its photos will be permanently deleted. This action cannot be undone.
+                </AlertDialogDescription>
+              </AlertDialogHeader>
+              <AlertDialogFooter>
+                <AlertDialogCancel>Cancel</AlertDialogCancel>
+                <AlertDialogAction
+                  onClick={() => onDelete(moment.id)}
+                  className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+                >
+                  Delete
+                </AlertDialogAction>
+              </AlertDialogFooter>
+            </AlertDialogContent>
+          </AlertDialog>
         </div>
       </div>
     </motion.article>

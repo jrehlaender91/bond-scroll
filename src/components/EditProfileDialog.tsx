@@ -227,6 +227,11 @@ export function EditProfileDialog({ open, onOpenChange }: EditProfileDialogProps
                       setUnlinking(true);
                       try {
                         const coupleId = profile!.couple_id!;
+                        // Clean up invites for this couple
+                        await supabase
+                          .from("couple_invites")
+                          .update({ status: "expired" })
+                          .eq("couple_id", coupleId);
                         // Unlink both partners
                         const { error } = await supabase
                           .from("profiles")

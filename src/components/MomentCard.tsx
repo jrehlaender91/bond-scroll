@@ -1,7 +1,9 @@
+import { useState } from "react";
 import { motion } from "framer-motion";
 import { MapPin, Calendar, Trash2, Pencil } from "lucide-react";
 import { format } from "date-fns";
 import type { MomentWithImages } from "@/hooks/useMoments";
+import { ImageGallery } from "@/components/ImageGallery";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -22,22 +24,36 @@ interface MomentCardProps {
 }
 
 export function MomentCard({ moment, index, onDelete, onEdit }: MomentCardProps) {
+  const [galleryOpen, setGalleryOpen] = useState(false);
+  const [galleryIndex, setGalleryIndex] = useState(0);
+
   return (
-    <motion.article
-      initial={{ opacity: 0, y: 20 }}
-      animate={{ opacity: 1, y: 0 }}
-      transition={{ delay: index * 0.08, duration: 0.4 }}
-      className="group relative flex flex-col overflow-hidden rounded-2xl border bg-card p-5 shadow-sm transition-shadow hover:shadow-md"
-    >
-      {moment.images.length > 0 && (
-        <div className={`mb-4 grid gap-2 ${moment.images.length === 1 ? "grid-cols-1" : "grid-cols-2"}`}>
-          {moment.images.map((img, i) => (
-            <div key={i} className="aspect-[4/3] overflow-hidden rounded-xl">
-              <img src={img} alt="" className="h-full w-full object-cover transition-transform group-hover:scale-105" />
-            </div>
-          ))}
-        </div>
-      )}
+    <>
+      <ImageGallery
+        images={moment.images}
+        initialIndex={galleryIndex}
+        open={galleryOpen}
+        onClose={() => setGalleryOpen(false)}
+      />
+      <motion.article
+        initial={{ opacity: 0, y: 20 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ delay: index * 0.08, duration: 0.4 }}
+        className="group relative flex flex-col overflow-hidden rounded-2xl border bg-card p-5 shadow-sm transition-shadow hover:shadow-md"
+      >
+        {moment.images.length > 0 && (
+          <div className={`mb-4 grid gap-2 ${moment.images.length === 1 ? "grid-cols-1" : "grid-cols-2"}`}>
+            {moment.images.map((img, i) => (
+              <div
+                key={i}
+                className="aspect-[4/3] cursor-pointer overflow-hidden rounded-xl"
+                onClick={() => { setGalleryIndex(i); setGalleryOpen(true); }}
+              >
+                <img src={img} alt="" className="h-full w-full object-cover transition-transform group-hover:scale-105" />
+              </div>
+            ))}
+          </div>
+        )}
 
       <h3 className="mb-1 font-display text-xl font-semibold text-foreground">{moment.title}</h3>
 
@@ -95,6 +111,7 @@ export function MomentCard({ moment, index, onDelete, onEdit }: MomentCardProps)
           </AlertDialog>
         </div>
       </div>
-    </motion.article>
+      </motion.article>
+    </>
   );
 }

@@ -1,11 +1,12 @@
 import { useState, useEffect } from "react";
 import { AnimatePresence } from "framer-motion";
-import { Plus, Sparkles, Heart, LogOut, Loader2 } from "lucide-react";
+import { Plus, Sparkles, Heart, LogOut, Loader2, UserPen } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { AddMomentDialog } from "@/components/AddMomentDialog";
 import { MomentCard } from "@/components/MomentCard";
 import { WrappedView } from "@/components/WrappedView";
 import { PartnerLink } from "@/components/PartnerLink";
+import { EditProfileDialog } from "@/components/EditProfileDialog";
 import { useMoments, type MomentWithImages } from "@/hooks/useMoments";
 import { useAuth } from "@/hooks/useAuth";
 import { supabase } from "@/integrations/supabase/client";
@@ -17,6 +18,7 @@ const Index = () => {
   const [showWrapped, setShowWrapped] = useState(false);
   const [partnerName, setPartnerName] = useState<string>("");
   const [editingMoment, setEditingMoment] = useState<MomentWithImages | null>(null);
+  const [profileOpen, setProfileOpen] = useState(false);
 
   // Fetch partner's name
   useEffect(() => {
@@ -77,6 +79,9 @@ const Index = () => {
                 <Sparkles className="mr-1 h-4 w-4" />
                 Wrapped
               </Button>
+              <Button variant="ghost" size="icon" onClick={() => setProfileOpen(true)} title="Edit profile">
+                <UserPen className="h-4 w-4" />
+              </Button>
               <Button variant="ghost" size="icon" onClick={signOut} title="Sign out">
                 <LogOut className="h-4 w-4" />
               </Button>
@@ -129,6 +134,8 @@ const Index = () => {
           onEdit={updateMoment}
           editingMoment={editingMoment}
         />
+
+        <EditProfileDialog open={profileOpen} onOpenChange={setProfileOpen} />
       </div>
     </>
   );

@@ -55,7 +55,7 @@ export function PartnerLink() {
       if (error) throw error;
 
       await refreshProfile();
-      toast({ title: "Invite sent!", description: `Tell ${partnerEmail} to sign up and they'll see your invite.` });
+      toast({ title: "Invite sent! 💌", description: `Tell ${partnerEmail} to sign up using that exact email. Once they log in, they'll see your invite and can accept it.`, duration: 8000 });
       setSentInvite({ invitee_email: partnerEmail });
     } catch (err: any) {
       toast({ title: "Error", description: err.message, variant: "destructive" });
@@ -126,11 +126,20 @@ export function PartnerLink() {
 
         {/* Already sent invite */}
         {sentInvite && !pendingInvites.length && (
-          <div className="mb-8 rounded-xl border bg-card p-6">
+          <div className="mb-8 rounded-xl border bg-card p-6 space-y-3">
             <Mail className="mx-auto mb-2 h-8 w-8 text-muted-foreground" />
-            <p className="text-sm text-muted-foreground">
-              Invite sent to <strong>{sentInvite.invitee_email}</strong>. Waiting for them to sign up and accept.
+            <p className="text-sm font-medium text-foreground">
+              Invite sent to <strong>{sentInvite.invitee_email}</strong>
             </p>
+            <div className="text-left text-sm text-muted-foreground space-y-1">
+              <p className="font-medium text-foreground text-xs uppercase tracking-wide">How it works:</p>
+              <ol className="list-decimal list-inside space-y-1 text-xs">
+                <li>Share this app's link with your partner</li>
+                <li>They sign up using <strong>{sentInvite.invitee_email}</strong></li>
+                <li>After verifying their email & logging in, they'll see your invite</li>
+                <li>They accept — and you're linked! 💕</li>
+              </ol>
+            </div>
           </div>
         )}
 

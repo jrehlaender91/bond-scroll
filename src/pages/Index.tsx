@@ -6,16 +6,17 @@ import { AddMomentDialog } from "@/components/AddMomentDialog";
 import { MomentCard } from "@/components/MomentCard";
 import { WrappedView } from "@/components/WrappedView";
 import { PartnerLink } from "@/components/PartnerLink";
-import { useMoments } from "@/hooks/useMoments";
+import { useMoments, type MomentWithImages } from "@/hooks/useMoments";
 import { useAuth } from "@/hooks/useAuth";
 import { supabase } from "@/integrations/supabase/client";
 
 const Index = () => {
   const { user, profile, loading: authLoading, signOut } = useAuth();
-  const { moments, loading: momentsLoading, addMoment, deleteMoment } = useMoments();
+  const { moments, loading: momentsLoading, addMoment, updateMoment, deleteMoment } = useMoments();
   const [addOpen, setAddOpen] = useState(false);
   const [showWrapped, setShowWrapped] = useState(false);
   const [partnerName, setPartnerName] = useState<string>("");
+  const [editingMoment, setEditingMoment] = useState<MomentWithImages | null>(null);
 
   // Fetch partner's name
   useEffect(() => {
@@ -105,7 +106,7 @@ const Index = () => {
           ) : (
             <div className="grid gap-5 sm:grid-cols-2">
               {moments.map((moment, i) => (
-                <MomentCard key={moment.id} moment={moment} index={i} onDelete={deleteMoment} />
+                <MomentCard key={moment.id} moment={moment} index={i} onDelete={deleteMoment} onEdit={(m) => { setEditingMoment(m); setAddOpen(true); }} />
               ))}
             </div>
           )}
@@ -123,8 +124,10 @@ const Index = () => {
 
         <AddMomentDialog
           open={addOpen}
-          onOpenChange={setAddOpen}
+          onOpenChange={(v) => { setAddOpen(v); if (!v) setEditingMoment(null); }}
           onAdd={addMoment}
+          onEdit={updateMoment}
+          editingMoment={editingMoment}
         />
       </div>
     </>

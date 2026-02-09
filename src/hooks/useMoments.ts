@@ -119,6 +119,62 @@ export function useMoments() {
     [profile, fetchMoments]
   );
 
+  const updateMoment = useCallback(
+    async (id: string, input: { title: string; date: string; text: string; location?: string; newImageFiles: File[]; removedImageUrls: string[] }) => {
+      if (!profile?.couple_id) return;
+
+      const { error } = await supabase
+        .from("moments")
+        .update({
+          title: input.title,
+          moment_date: input.date,
+          content: input.text,
+          location: input.location || null,
+        })
+        .eq("id", id);
+
+      if (error) throw error;
+
+      // Remove images that were deleted
+      if (input.removedImageUrls.length > 0) {
+        // Find storage paths for removed URLs
+        const { data: allImages } = await supabase
+          .from("moment_images")
+          .select("id, storage_path")
+          .eq("moment_id", id);
+
+        if (allImages) {
+          for (const img of allImages as any[]) {
+            const { data: signedData } = await supabase.storage
+              .from("moment-photos")
+              .createSignedUrl(img.storage_path, 3600);
+            if (signedData && input.removedImageUrls.includes(signedData.signedUrl)) {
+              await supabase.storage.from("moment-photos").remove([img.storage_path]);
+              await supabase.from("moment_images").delete().eq("id", img.id);
+            }
+          }
+        }
+      }
+
+      // Upload new images
+      for (const file of input.newImageFiles) {
+        const path = `${profile.couple_id}/${id}/${crypto.randomUUID()}.${file.name.split(".").pop()}`;
+        const { error: uploadErr } = await supabase.storage
+          .from("moment-photos")
+          .upload(path, file);
+        if (!uploadErr) {
+          await supabase.from("moment_images").insert({
+            moment_id: id,
+            storage_path: path,
+          });
+        }
+      }
+
+      await fetchMoments();
+    },
+    [profile, fetchMoments]
+  );
+
   const deleteMoment = useCallback(
     async (id: string) => {
       // Delete images from storage first
@@ -139,5 +195,5 @@ export function useMoments() {
     [fetchMoments]
   );
 
-  return { moments, loading, addMoment, deleteMoment, refetch: fetchMoments };
+  return { moments, loading, addMoment, updateMoment, deleteMoment, refetch: fetchMoments };
 }

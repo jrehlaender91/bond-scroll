@@ -58,7 +58,7 @@ export function MomentCard({ moment, index, onDelete, onEdit }: MomentCardProps)
 
       <div className="mt-auto pt-3 flex items-center justify-between text-xs text-muted-foreground">
         <span>by {moment.createdByName}</span>
-        <div className="flex items-center gap-2 opacity-0 transition-opacity group-hover:opacity-100">
+        <div className="flex items-center gap-2 opacity-100 sm:opacity-0 transition-opacity sm:group-hover:opacity-100">
           <button
             onClick={() => onEdit(moment)}
             className="hover:text-primary"

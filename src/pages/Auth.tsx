@@ -57,9 +57,6 @@ export default function Auth() {
 
         <h1 className="mb-2 font-display text-4xl font-bold text-foreground">Our Moments</h1>
         <p className="mb-1 text-muted-foreground">Save and revisit the moments that matter most — together.</p>
-        <p className="my-4 text-sm text-muted-foreground">
-          {mode === "login" ? "Sign in to continue" : "Create your account to get started"}
-        </p>
 
         <form onSubmit={handleSubmit} className="space-y-5 text-left">
           {mode === "signup" && (

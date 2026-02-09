@@ -1,5 +1,5 @@
 import { useState, useRef } from "react";
-import { ImagePlus, MapPin, X } from "lucide-react";
+import { ImagePlus, MapPin, X, Loader2 } from "lucide-react";
 import {
   Dialog,
   DialogContent,
@@ -11,21 +11,21 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
-import type { Moment } from "@/types/moment";
 
 interface AddMomentDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  onAdd: (moment: Omit<Moment, "id" | "createdAt">) => void;
-  userName: string;
+  onAdd: (input: { title: string; date: string; text: string; location?: string; imageFiles: File[] }) => Promise<void>;
 }
 
-export function AddMomentDialog({ open, onOpenChange, onAdd, userName }: AddMomentDialogProps) {
+export function AddMomentDialog({ open, onOpenChange, onAdd }: AddMomentDialogProps) {
   const [title, setTitle] = useState("");
   const [date, setDate] = useState(new Date().toISOString().split("T")[0]);
   const [text, setText] = useState("");
   const [location, setLocation] = useState("");
-  const [images, setImages] = useState<string[]>([]);
+  const [files, setFiles] = useState<File[]>([]);
+  const [previews, setPreviews] = useState<string[]>([]);
+  const [submitting, setSubmitting] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
 
   const reset = () => {
@@ -33,16 +33,18 @@ export function AddMomentDialog({ open, onOpenChange, onAdd, userName }: AddMome
     setDate(new Date().toISOString().split("T")[0]);
     setText("");
     setLocation("");
-    setImages([]);
+    setFiles([]);
+    setPreviews([]);
   };
 
   const handleFiles = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const files = Array.from(e.target.files || []);
-    files.forEach((file) => {
-      if (images.length >= 4) return;
+    const newFiles = Array.from(e.target.files || []);
+    newFiles.forEach((file) => {
+      if (files.length + previews.length >= 4) return;
       const reader = new FileReader();
       reader.onload = () => {
-        setImages((prev) => (prev.length < 4 ? [...prev, reader.result as string] : prev));
+        setPreviews((prev) => (prev.length < 4 ? [...prev, reader.result as string] : prev));
+        setFiles((prev) => (prev.length < 4 ? [...prev, file] : prev));
       };
       reader.readAsDataURL(file);
     });
@@ -50,22 +52,29 @@ export function AddMomentDialog({ open, onOpenChange, onAdd, userName }: AddMome
   };
 
   const removeImage = (index: number) => {
-    setImages((prev) => prev.filter((_, i) => i !== index));
+    setPreviews((prev) => prev.filter((_, i) => i !== index));
+    setFiles((prev) => prev.filter((_, i) => i !== index));
   };
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!title.trim() || !date) return;
-    onAdd({
-      title: title.trim(),
-      date,
-      text: text.trim(),
-      location: location.trim() || undefined,
-      images,
-      createdBy: userName,
-    });
-    reset();
-    onOpenChange(false);
+    setSubmitting(true);
+    try {
+      await onAdd({
+        title: title.trim(),
+        date,
+        text: text.trim(),
+        location: location.trim() || undefined,
+        imageFiles: files,
+      });
+      reset();
+      onOpenChange(false);
+    } catch {
+      // error handled by parent
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   return (
@@ -95,11 +104,10 @@ export function AddMomentDialog({ open, onOpenChange, onAdd, userName }: AddMome
             <Input id="moment-location" placeholder="Paris, rooftop bar..." value={location} onChange={(e) => setLocation(e.target.value)} className="bg-card" />
           </div>
 
-          {/* Images */}
           <div className="space-y-2">
             <Label>Photos (up to 4)</Label>
             <div className="flex flex-wrap gap-2">
-              {images.map((img, i) => (
+              {previews.map((img, i) => (
                 <div key={i} className="relative h-20 w-20 overflow-hidden rounded-lg border">
                   <img src={img} alt="" className="h-full w-full object-cover" />
                   <button type="button" onClick={() => removeImage(i)} className="absolute right-0.5 top-0.5 rounded-full bg-foreground/70 p-0.5 text-background hover:bg-foreground">
@@ -107,7 +115,7 @@ export function AddMomentDialog({ open, onOpenChange, onAdd, userName }: AddMome
                   </button>
                 </div>
               ))}
-              {images.length < 4 && (
+              {previews.length < 4 && (
                 <button type="button" onClick={() => fileRef.current?.click()} className="flex h-20 w-20 items-center justify-center rounded-lg border-2 border-dashed border-muted-foreground/30 text-muted-foreground hover:border-primary hover:text-primary transition-colors">
                   <ImagePlus className="h-6 w-6" />
                 </button>
@@ -116,8 +124,8 @@ export function AddMomentDialog({ open, onOpenChange, onAdd, userName }: AddMome
             <input ref={fileRef} type="file" accept="image/*" multiple className="hidden" onChange={handleFiles} />
           </div>
 
-          <Button type="submit" className="w-full" size="lg" disabled={!title.trim() || !date}>
-            Save Moment
+          <Button type="submit" className="w-full" size="lg" disabled={!title.trim() || !date || submitting}>
+            {submitting ? <><Loader2 className="mr-2 h-4 w-4 animate-spin" /> Saving...</> : "Save Moment"}
           </Button>
         </form>
       </DialogContent>

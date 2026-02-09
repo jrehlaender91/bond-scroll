@@ -1,22 +1,48 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { AnimatePresence } from "framer-motion";
-import { Plus, Sparkles, Heart, LogOut } from "lucide-react";
+import { Plus, Sparkles, Heart, LogOut, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { SetupScreen } from "@/components/SetupScreen";
 import { AddMomentDialog } from "@/components/AddMomentDialog";
 import { MomentCard } from "@/components/MomentCard";
 import { WrappedView } from "@/components/WrappedView";
+import { PartnerLink } from "@/components/PartnerLink";
 import { useMoments } from "@/hooks/useMoments";
-import { useProfile } from "@/hooks/useProfile";
+import { useAuth } from "@/hooks/useAuth";
+import { supabase } from "@/integrations/supabase/client";
 
 const Index = () => {
-  const { profile, isSetup, saveProfile, resetProfile } = useProfile();
-  const { moments, addMoment, deleteMoment } = useMoments();
+  const { user, profile, loading: authLoading, signOut } = useAuth();
+  const { moments, loading: momentsLoading, addMoment, deleteMoment } = useMoments();
   const [addOpen, setAddOpen] = useState(false);
   const [showWrapped, setShowWrapped] = useState(false);
+  const [partnerName, setPartnerName] = useState<string>("");
 
-  if (!isSetup) {
-    return <SetupScreen onComplete={saveProfile} />;
+  // Fetch partner's name
+  useEffect(() => {
+    if (!profile?.couple_id) return;
+    const fetchPartner = async () => {
+      const { data } = await supabase
+        .from("profiles")
+        .select("display_name")
+        .eq("couple_id", profile.couple_id!)
+        .neq("id", user!.id)
+        .maybeSingle();
+      setPartnerName((data as any)?.display_name || "Partner");
+    };
+    fetchPartner();
+  }, [profile?.couple_id, user]);
+
+  if (authLoading) {
+    return (
+      <div className="flex min-h-screen items-center justify-center bg-background">
+        <Loader2 className="h-8 w-8 animate-spin text-primary" />
+      </div>
+    );
+  }
+
+  // Not linked to a partner yet
+  if (!profile?.couple_id) {
+    return <PartnerLink />;
   }
 
   return (
@@ -25,20 +51,19 @@ const Index = () => {
         {showWrapped && (
           <WrappedView
             moments={moments}
-            names={profile}
+            names={{ name: profile.display_name, partnerName }}
             onClose={() => setShowWrapped(false)}
           />
         )}
       </AnimatePresence>
 
       <div className="min-h-screen bg-background">
-        {/* Header */}
         <header className="sticky top-0 z-40 border-b bg-background/80 backdrop-blur-sm">
           <div className="mx-auto flex max-w-3xl items-center justify-between px-4 py-4">
             <div className="flex items-center gap-2">
               <Heart className="h-5 w-5 text-rose" fill="currentColor" />
               <h1 className="font-display text-xl font-bold text-foreground">
-                {profile.name} & {profile.partnerName}
+                {profile.display_name} & {partnerName}
               </h1>
             </div>
             <div className="flex items-center gap-2">
@@ -51,25 +76,26 @@ const Index = () => {
                 <Sparkles className="mr-1 h-4 w-4" />
                 Wrapped
               </Button>
-              <Button variant="ghost" size="icon" onClick={resetProfile} title="Reset">
+              <Button variant="ghost" size="icon" onClick={signOut} title="Sign out">
                 <LogOut className="h-4 w-4" />
               </Button>
             </div>
           </div>
         </header>
 
-        {/* Content */}
         <main className="mx-auto max-w-3xl px-4 py-8">
-          {moments.length === 0 ? (
+          {momentsLoading ? (
+            <div className="flex justify-center py-24">
+              <Loader2 className="h-8 w-8 animate-spin text-primary" />
+            </div>
+          ) : moments.length === 0 ? (
             <div className="flex flex-col items-center justify-center py-24 text-center">
               <div className="mb-4 flex h-20 w-20 items-center justify-center rounded-full bg-blush">
                 <Heart className="h-10 w-10 text-rose" />
               </div>
-              <h2 className="mb-2 font-display text-2xl font-semibold text-foreground">
-                No moments yet
-              </h2>
+              <h2 className="mb-2 font-display text-2xl font-semibold text-foreground">No moments yet</h2>
               <p className="mb-6 max-w-sm text-muted-foreground">
-                Start capturing the beautiful moments you share together. They'll be here waiting at the end of the year.
+                Start capturing the beautiful moments you share together.
               </p>
               <Button onClick={() => setAddOpen(true)} size="lg">
                 <Plus className="mr-2 h-5 w-5" />
@@ -85,7 +111,6 @@ const Index = () => {
           )}
         </main>
 
-        {/* FAB */}
         {moments.length > 0 && (
           <Button
             onClick={() => setAddOpen(true)}
@@ -100,7 +125,6 @@ const Index = () => {
           open={addOpen}
           onOpenChange={setAddOpen}
           onAdd={addMoment}
-          userName={profile.name}
         />
       </div>
     </>

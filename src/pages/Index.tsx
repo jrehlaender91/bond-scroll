@@ -1,7 +1,8 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useMemo } from "react";
 import { AnimatePresence } from "framer-motion";
-import { Plus, Sparkles, Heart, LogOut, Loader2, UserPen } from "lucide-react";
+import { Plus, Sparkles, Heart, LogOut, Loader2, UserPen, ChevronDown } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { AddMomentDialog } from "@/components/AddMomentDialog";
 import { MomentCard } from "@/components/MomentCard";
 import { WrappedView } from "@/components/WrappedView";
@@ -19,6 +20,20 @@ const Index = () => {
   const [partnerName, setPartnerName] = useState<string>("");
   const [editingMoment, setEditingMoment] = useState<MomentWithImages | null>(null);
   const [profileOpen, setProfileOpen] = useState(false);
+  const [selectedYear, setSelectedYear] = useState<number>(new Date().getFullYear());
+
+  // Derive available years from moments
+  const availableYears = useMemo(() => {
+    const years = new Set(moments.map((m) => new Date(m.moment_date).getFullYear()));
+    years.add(new Date().getFullYear()); // always include current year
+    return Array.from(years).sort((a, b) => b - a);
+  }, [moments]);
+
+  // Filter moments by selected year
+  const filteredMoments = useMemo(
+    () => moments.filter((m) => new Date(m.moment_date).getFullYear() === selectedYear),
+    [moments, selectedYear]
+  );
 
   // Fetch partner's name
   useEffect(() => {
@@ -53,7 +68,7 @@ const Index = () => {
       <AnimatePresence>
         {showWrapped && (
           <WrappedView
-            moments={moments}
+            moments={filteredMoments}
             names={{ name: profile.display_name, partnerName }}
             onClose={() => setShowWrapped(false)}
           />
@@ -74,10 +89,10 @@ const Index = () => {
                 variant="outline"
                 size="sm"
                 onClick={() => setShowWrapped(true)}
-                disabled={moments.length === 0}
+                disabled={filteredMoments.length === 0}
               >
                 <Sparkles className="h-4 w-4 sm:mr-1" />
-                <span className="hidden sm:inline">Wrapped</span>
+                <span className="hidden sm:inline">{selectedYear} Wrapped</span>
               </Button>
               <Button variant="ghost" size="icon" onClick={() => setProfileOpen(true)} title="Edit profile">
                 <UserPen className="h-4 w-4" />
@@ -121,11 +136,43 @@ const Index = () => {
               </Button>
             </div>
           ) : (
-            <div className="grid gap-5 sm:grid-cols-2">
-              {moments.map((moment, i) => (
-                <MomentCard key={moment.id} moment={moment} index={i} onDelete={deleteMoment} onEdit={(m) => { setEditingMoment(m); setAddOpen(true); }} />
-              ))}
-            </div>
+            <>
+              {availableYears.length > 1 && (
+                <div className="mb-6 flex items-center gap-2">
+                  <DropdownMenu>
+                    <DropdownMenuTrigger asChild>
+                      <Button variant="outline" size="sm" className="gap-1.5">
+                        {selectedYear}
+                        <ChevronDown className="h-3.5 w-3.5" />
+                      </Button>
+                    </DropdownMenuTrigger>
+                    <DropdownMenuContent align="start" className="bg-popover">
+                      {availableYears.map((year) => (
+                        <DropdownMenuItem
+                          key={year}
+                          onClick={() => setSelectedYear(year)}
+                          className={year === selectedYear ? "font-semibold" : ""}
+                        >
+                          {year}
+                        </DropdownMenuItem>
+                      ))}
+                    </DropdownMenuContent>
+                  </DropdownMenu>
+                  <span className="text-sm text-muted-foreground">
+                    {filteredMoments.length} moment{filteredMoments.length !== 1 ? "s" : ""}
+                  </span>
+                </div>
+              )}
+              {filteredMoments.length === 0 ? (
+                <p className="py-16 text-center text-muted-foreground">No moments in {selectedYear} yet.</p>
+              ) : (
+                <div className="grid gap-5 sm:grid-cols-2">
+                  {filteredMoments.map((moment, i) => (
+                    <MomentCard key={moment.id} moment={moment} index={i} onDelete={deleteMoment} onEdit={(m) => { setEditingMoment(m); setAddOpen(true); }} />
+                  ))}
+                </div>
+              )}
+            </>
           )}
         </main>
 

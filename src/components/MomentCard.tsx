@@ -1,5 +1,5 @@
 import { motion } from "framer-motion";
-import { MapPin, Calendar, Trash2 } from "lucide-react";
+import { MapPin, Calendar, Trash2, Pencil } from "lucide-react";
 import { format } from "date-fns";
 import type { MomentWithImages } from "@/hooks/useMoments";
 
@@ -7,9 +7,10 @@ interface MomentCardProps {
   moment: MomentWithImages;
   index: number;
   onDelete: (id: string) => void;
+  onEdit: (moment: MomentWithImages) => void;
 }
 
-export function MomentCard({ moment, index, onDelete }: MomentCardProps) {
+export function MomentCard({ moment, index, onDelete, onEdit }: MomentCardProps) {
   return (
     <motion.article
       initial={{ opacity: 0, y: 20 }}
@@ -46,13 +47,22 @@ export function MomentCard({ moment, index, onDelete }: MomentCardProps) {
 
       <div className="mt-3 flex items-center justify-between text-xs text-muted-foreground">
         <span>by {moment.createdByName}</span>
-        <button
-          onClick={() => onDelete(moment.id)}
-          className="opacity-0 transition-opacity group-hover:opacity-100 hover:text-destructive"
-          aria-label="Delete moment"
-        >
-          <Trash2 className="h-4 w-4" />
-        </button>
+        <div className="flex items-center gap-2 opacity-0 transition-opacity group-hover:opacity-100">
+          <button
+            onClick={() => onEdit(moment)}
+            className="hover:text-primary"
+            aria-label="Edit moment"
+          >
+            <Pencil className="h-4 w-4" />
+          </button>
+          <button
+            onClick={() => onDelete(moment.id)}
+            className="hover:text-destructive"
+            aria-label="Delete moment"
+          >
+            <Trash2 className="h-4 w-4" />
+          </button>
+        </div>
       </div>
     </motion.article>
   );

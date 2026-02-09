@@ -10,6 +10,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Separator } from "@/components/ui/separator";
 import { useAuth } from "@/hooks/useAuth";
 import { useToast } from "@/hooks/use-toast";
 import { supabase } from "@/integrations/supabase/client";
@@ -20,21 +21,29 @@ interface EditProfileDialogProps {
 }
 
 export function EditProfileDialog({ open, onOpenChange }: EditProfileDialogProps) {
-  const { profile, refreshProfile } = useAuth();
+  const { user, profile, refreshProfile } = useAuth();
   const { toast } = useToast();
   const [displayName, setDisplayName] = useState("");
-  const [submitting, setSubmitting] = useState(false);
+  const [newEmail, setNewEmail] = useState("");
+  const [newPassword, setNewPassword] = useState("");
+  const [confirmPassword, setConfirmPassword] = useState("");
+  const [savingName, setSavingName] = useState(false);
+  const [savingEmail, setSavingEmail] = useState(false);
+  const [savingPassword, setSavingPassword] = useState(false);
 
   useEffect(() => {
     if (profile && open) {
       setDisplayName(profile.display_name);
+      setNewEmail("");
+      setNewPassword("");
+      setConfirmPassword("");
     }
   }, [profile, open]);
 
-  const handleSubmit = async (e: React.FormEvent) => {
+  const handleSaveName = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!displayName.trim() || !profile) return;
-    setSubmitting(true);
+    setSavingName(true);
     try {
       const { error } = await supabase
         .from("profiles")
@@ -42,23 +51,71 @@ export function EditProfileDialog({ open, onOpenChange }: EditProfileDialogProps
         .eq("id", profile.id);
       if (error) throw error;
       await refreshProfile();
-      toast({ title: "Profile updated" });
-      onOpenChange(false);
+      toast({ title: "Display name updated" });
     } catch (err: any) {
       toast({ title: "Error", description: err.message, variant: "destructive" });
     } finally {
-      setSubmitting(false);
+      setSavingName(false);
+    }
+  };
+
+  const handleChangeEmail = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!newEmail.trim()) return;
+    setSavingEmail(true);
+    try {
+      const { error } = await supabase.auth.updateUser({
+        email: newEmail.trim(),
+      });
+      if (error) throw error;
+      toast({
+        title: "Confirmation sent",
+        description: "Check both your old and new email inboxes to confirm the change.",
+      });
+      setNewEmail("");
+    } catch (err: any) {
+      toast({ title: "Error", description: err.message, variant: "destructive" });
+    } finally {
+      setSavingEmail(false);
+    }
+  };
+
+  const handleChangePassword = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!newPassword || newPassword.length < 6) {
+      toast({ title: "Error", description: "Password must be at least 6 characters.", variant: "destructive" });
+      return;
+    }
+    if (newPassword !== confirmPassword) {
+      toast({ title: "Error", description: "Passwords do not match.", variant: "destructive" });
+      return;
+    }
+    setSavingPassword(true);
+    try {
+      const { error } = await supabase.auth.updateUser({
+        password: newPassword,
+      });
+      if (error) throw error;
+      toast({ title: "Password updated" });
+      setNewPassword("");
+      setConfirmPassword("");
+    } catch (err: any) {
+      toast({ title: "Error", description: err.message, variant: "destructive" });
+    } finally {
+      setSavingPassword(false);
     }
   };
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-sm">
+      <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-sm">
         <DialogHeader>
           <DialogTitle className="font-display text-2xl">Edit Profile</DialogTitle>
-          <DialogDescription>Update your display name.</DialogDescription>
+          <DialogDescription>Update your name, email, or password.</DialogDescription>
         </DialogHeader>
-        <form onSubmit={handleSubmit} className="space-y-4">
+
+        {/* Display Name */}
+        <form onSubmit={handleSaveName} className="space-y-3">
           <div className="space-y-2">
             <Label htmlFor="profile-name">Display Name</Label>
             <Input
@@ -70,8 +127,63 @@ export function EditProfileDialog({ open, onOpenChange }: EditProfileDialogProps
               className="bg-card"
             />
           </div>
-          <Button type="submit" className="w-full" disabled={!displayName.trim() || submitting}>
-            {submitting ? <><Loader2 className="mr-2 h-4 w-4 animate-spin" /> Saving...</> : "Save"}
+          <Button type="submit" className="w-full" size="sm" disabled={!displayName.trim() || savingName}>
+            {savingName ? <><Loader2 className="mr-2 h-4 w-4 animate-spin" /> Saving...</> : "Update Name"}
+          </Button>
+        </form>
+
+        <Separator />
+
+        {/* Change Email */}
+        <form onSubmit={handleChangeEmail} className="space-y-3">
+          <div className="space-y-2">
+            <Label htmlFor="profile-email">Change Email</Label>
+            <p className="text-xs text-muted-foreground">Current: {user?.email}</p>
+            <Input
+              id="profile-email"
+              type="email"
+              placeholder="new@example.com"
+              value={newEmail}
+              onChange={(e) => setNewEmail(e.target.value)}
+              maxLength={255}
+              className="bg-card"
+            />
+          </div>
+          <Button type="submit" className="w-full" size="sm" variant="outline" disabled={!newEmail.trim() || savingEmail}>
+            {savingEmail ? <><Loader2 className="mr-2 h-4 w-4 animate-spin" /> Sending...</> : "Change Email"}
+          </Button>
+        </form>
+
+        <Separator />
+
+        {/* Change Password */}
+        <form onSubmit={handleChangePassword} className="space-y-3">
+          <div className="space-y-2">
+            <Label htmlFor="profile-password">New Password</Label>
+            <Input
+              id="profile-password"
+              type="password"
+              placeholder="••••••••"
+              value={newPassword}
+              onChange={(e) => setNewPassword(e.target.value)}
+              minLength={6}
+              className="bg-card"
+            />
+          </div>
+          <div className="space-y-2">
+            <Label htmlFor="profile-confirm-password">Confirm Password</Label>
+            <Input
+              id="profile-confirm-password"
+              type="password"
+              placeholder="••••••••"
+              value={confirmPassword}
+              onChange={(e) => setConfirmPassword(e.target.value)}
+              minLength={6}
+              className="bg-card"
+            />
+          </div>
+          <Button type="submit" className="w-full" size="sm" variant="outline" disabled={!newPassword || !confirmPassword || savingPassword}>
+            {savingPassword ? <><Loader2 className="mr-2 h-4 w-4 animate-spin" /> Saving...</> : "Change Password"}
           </Button>
         </form>
       </DialogContent>

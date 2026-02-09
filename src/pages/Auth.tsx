@@ -56,10 +56,8 @@ export default function Auth() {
         </motion.div>
 
         <h1 className="mb-2 font-display text-4xl font-bold text-foreground">Our Moments</h1>
-        <p className="mb-1 text-muted-foreground">
-          Save and revisit the moments that matter most — together.
-        </p>
-        <p className="mb-8 text-sm text-muted-foreground">
+        <p className="mb-1 text-muted-foreground">Save and revisit the moments that matter most — together.</p>
+        <p className="my-4 text-sm text-muted-foreground">
           {mode === "login" ? "Sign in to continue" : "Create your account to get started"}
         </p>
 
@@ -67,25 +65,53 @@ export default function Auth() {
           {mode === "signup" && (
             <div className="space-y-2">
               <Label htmlFor="displayName">Full Name</Label>
-              <Input id="displayName" placeholder="Enter your full name" value={displayName} onChange={(e) => setDisplayName(e.target.value)} className="bg-card" />
+              <Input
+                id="displayName"
+                placeholder="Enter your full name"
+                value={displayName}
+                onChange={(e) => setDisplayName(e.target.value)}
+                className="bg-card"
+              />
             </div>
           )}
           <div className="space-y-2">
             <Label htmlFor="email">Email</Label>
-            <Input id="email" type="email" placeholder="you@example.com" value={email} onChange={(e) => setEmail(e.target.value)} className="bg-card" />
+            <Input
+              id="email"
+              type="email"
+              placeholder="you@example.com"
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              className="bg-card"
+            />
           </div>
           <div className="space-y-2">
             <Label htmlFor="password">Password</Label>
-            <Input id="password" type="password" placeholder="••••••••" value={password} onChange={(e) => setPassword(e.target.value)} className="bg-card" />
+            <Input
+              id="password"
+              type="password"
+              placeholder="••••••••"
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              className="bg-card"
+            />
           </div>
-          <Button type="submit" className="w-full" size="lg" disabled={submitting || !email || !password || (mode === "signup" && !displayName)}>
+          <Button
+            type="submit"
+            className="w-full"
+            size="lg"
+            disabled={submitting || !email || !password || (mode === "signup" && !displayName)}
+          >
             {submitting ? "Loading…" : mode === "login" ? "Sign In" : "Create Account"}
           </Button>
         </form>
 
         <p className="mt-6 text-sm text-muted-foreground">
           {mode === "login" ? "Don't have an account?" : "Already have an account?"}{" "}
-          <button onClick={() => setMode(mode === "login" ? "signup" : "login")} className="text-primary hover:underline">
+          <button
+            onClick={() => setMode(mode === "login" ? "signup" : "login")}
+            className="text-primary hover:underline"
+          >
             {mode === "login" ? "Sign up" : "Sign in"}
           </button>
         </p>

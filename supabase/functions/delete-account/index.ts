@@ -16,7 +16,6 @@ serve(async (req) => {
     const supabaseUrl = Deno.env.get("SUPABASE_URL")!;
     const serviceRoleKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
 
-    // Verify the user from the auth header
     const authHeader = req.headers.get("Authorization");
     if (!authHeader) {
       return new Response(JSON.stringify({ error: "Missing authorization" }), {
@@ -39,15 +38,17 @@ serve(async (req) => {
 
     const adminClient = createClient(supabaseUrl, serviceRoleKey);
 
-    // Delete user's moment images from storage
+    // Get user's profile and couple_id
     const { data: profile } = await adminClient
       .from("profiles")
       .select("couple_id")
       .eq("id", user.id)
       .single();
 
-    if (profile?.couple_id) {
-      // Delete user's moments and their images
+    const coupleId = profile?.couple_id;
+
+    if (coupleId) {
+      // Delete user's moments and their images from storage
       const { data: userMoments } = await adminClient
         .from("moments")
         .select("id")
@@ -66,18 +67,28 @@ serve(async (req) => {
             .remove(images.map((i: any) => i.storage_path));
         }
 
-        // moment_images will cascade-delete with moments
         await adminClient.from("moments").delete().in("id", momentIds);
       }
 
-      // Clean up invites
+      // Clean up invites sent by this user
       await adminClient.from("couple_invites").delete().eq("inviter_id", user.id);
+
+      // Unlink partner from the couple
+      await adminClient
+        .from("profiles")
+        .update({ couple_id: null })
+        .eq("couple_id", coupleId)
+        .neq("id", user.id);
+
+      // Delete the couple record (after unlinking everyone)
+      await adminClient.from("profiles").update({ couple_id: null }).eq("id", user.id);
+      await adminClient.from("couples").delete().eq("id", coupleId);
     }
 
-    // Delete profile (will be cascade-deleted by auth.users delete, but explicit for clarity)
+    // Delete profile
     await adminClient.from("profiles").delete().eq("id", user.id);
 
-    // Delete the auth user
+    // Delete auth user
     const { error: deleteError } = await adminClient.auth.admin.deleteUser(user.id);
     if (deleteError) throw deleteError;
 

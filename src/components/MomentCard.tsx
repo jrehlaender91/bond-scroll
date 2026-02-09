@@ -16,7 +16,7 @@ export function MomentCard({ moment, index, onDelete, onEdit }: MomentCardProps)
       initial={{ opacity: 0, y: 20 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ delay: index * 0.08, duration: 0.4 }}
-      className="group relative overflow-hidden rounded-2xl border bg-card p-5 shadow-sm transition-shadow hover:shadow-md"
+      className="group relative flex flex-col overflow-hidden rounded-2xl border bg-card p-5 shadow-sm transition-shadow hover:shadow-md"
     >
       {moment.images.length > 0 && (
         <div className={`mb-4 grid gap-2 ${moment.images.length === 1 ? "grid-cols-1" : "grid-cols-2"}`}>
@@ -45,7 +45,7 @@ export function MomentCard({ moment, index, onDelete, onEdit }: MomentCardProps)
 
       {moment.content && <p className="text-sm leading-relaxed text-foreground/80">{moment.content}</p>}
 
-      <div className="mt-3 flex items-center justify-between text-xs text-muted-foreground">
+      <div className="mt-auto pt-3 flex items-center justify-between text-xs text-muted-foreground">
         <span>by {moment.createdByName}</span>
         <div className="flex items-center gap-2 opacity-0 transition-opacity group-hover:opacity-100">
           <button

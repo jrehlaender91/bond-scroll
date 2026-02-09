@@ -1,4 +1,4 @@
-import { useState, useRef } from "react";
+import { useState, useRef, useCallback, useEffect } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { X, ChevronLeft, ChevronRight } from "lucide-react";
 
@@ -9,25 +9,104 @@ interface ImageGalleryProps {
   onClose: () => void;
 }
 
+function getDistance(t1: React.Touch, t2: React.Touch) {
+  return Math.hypot(t2.clientX - t1.clientX, t2.clientY - t1.clientY);
+}
+
+function getMidpoint(t1: React.Touch, t2: React.Touch) {
+  return { x: (t1.clientX + t2.clientX) / 2, y: (t1.clientY + t2.clientY) / 2 };
+}
+
 export function ImageGallery({ images, initialIndex, open, onClose }: ImageGalleryProps) {
   const [current, setCurrent] = useState(initialIndex);
+  const [scale, setScale] = useState(1);
+  const [translate, setTranslate] = useState({ x: 0, y: 0 });
+
   const touchStart = useRef<number | null>(null);
   const touchEnd = useRef<number | null>(null);
+  const pinchStartDist = useRef<number | null>(null);
+  const pinchStartScale = useRef(1);
+  const panStart = useRef<{ x: number; y: number } | null>(null);
+  const translateStart = useRef({ x: 0, y: 0 });
+  const isPinching = useRef(false);
   const minSwipeDistance = 50;
 
-  const prev = () => setCurrent((c) => (c - 1 + images.length) % images.length);
-  const next = () => setCurrent((c) => (c + 1) % images.length);
+  const prev = () => { resetZoom(); setCurrent((c) => (c - 1 + images.length) % images.length); };
+  const next = () => { resetZoom(); setCurrent((c) => (c + 1) % images.length); };
+
+  const resetZoom = useCallback(() => {
+    setScale(1);
+    setTranslate({ x: 0, y: 0 });
+  }, []);
+
+  // Reset zoom when image changes
+  useEffect(() => {
+    resetZoom();
+  }, [current, resetZoom]);
 
   const onTouchStart = (e: React.TouchEvent) => {
-    touchEnd.current = null;
-    touchStart.current = e.targetTouches[0].clientX;
+    if (e.touches.length === 2) {
+      isPinching.current = true;
+      pinchStartDist.current = getDistance(e.touches[0], e.touches[1]);
+      pinchStartScale.current = scale;
+      const mid = getMidpoint(e.touches[0], e.touches[1]);
+      panStart.current = mid;
+      translateStart.current = { ...translate };
+    } else if (e.touches.length === 1) {
+      if (scale > 1) {
+        // Pan mode
+        panStart.current = { x: e.touches[0].clientX, y: e.touches[0].clientY };
+        translateStart.current = { ...translate };
+      } else {
+        // Swipe mode
+        touchEnd.current = null;
+        touchStart.current = e.touches[0].clientX;
+      }
+    }
   };
 
   const onTouchMove = (e: React.TouchEvent) => {
-    touchEnd.current = e.targetTouches[0].clientX;
+    if (e.touches.length === 2 && pinchStartDist.current !== null) {
+      e.preventDefault();
+      const dist = getDistance(e.touches[0], e.touches[1]);
+      const newScale = Math.min(Math.max(pinchStartScale.current * (dist / pinchStartDist.current), 1), 5);
+      setScale(newScale);
+
+      if (panStart.current) {
+        const mid = getMidpoint(e.touches[0], e.touches[1]);
+        setTranslate({
+          x: translateStart.current.x + (mid.x - panStart.current.x),
+          y: translateStart.current.y + (mid.y - panStart.current.y),
+        });
+      }
+    } else if (e.touches.length === 1) {
+      if (scale > 1 && panStart.current) {
+        // Pan while zoomed
+        setTranslate({
+          x: translateStart.current.x + (e.touches[0].clientX - panStart.current.x),
+          y: translateStart.current.y + (e.touches[0].clientY - panStart.current.y),
+        });
+      } else {
+        touchEnd.current = e.touches[0].clientX;
+      }
+    }
   };
 
   const onTouchEnd = () => {
+    if (isPinching.current) {
+      isPinching.current = false;
+      pinchStartDist.current = null;
+      panStart.current = null;
+      // Snap back if barely zoomed
+      if (scale <= 1.1) resetZoom();
+      return;
+    }
+
+    if (scale > 1) {
+      panStart.current = null;
+      return;
+    }
+
     if (!touchStart.current || !touchEnd.current) return;
     const distance = touchStart.current - touchEnd.current;
     if (Math.abs(distance) >= minSwipeDistance) {
@@ -36,6 +115,24 @@ export function ImageGallery({ images, initialIndex, open, onClose }: ImageGalle
     }
     touchStart.current = null;
     touchEnd.current = null;
+  };
+
+  const handleDoubleTap = useCallback(() => {
+    if (scale > 1) {
+      resetZoom();
+    } else {
+      setScale(2.5);
+    }
+  }, [scale, resetZoom]);
+
+  const lastTap = useRef(0);
+  const handleTap = (e: React.MouseEvent) => {
+    e.stopPropagation();
+    const now = Date.now();
+    if (now - lastTap.current < 300) {
+      handleDoubleTap();
+    }
+    lastTap.current = now;
   };
 
   if (!open) return null;
@@ -84,11 +181,16 @@ export function ImageGallery({ images, initialIndex, open, onClose }: ImageGalle
           transition={{ duration: 0.2 }}
           src={images[current]}
           alt=""
-          className="max-h-[85vh] max-w-[90vw] rounded-lg object-contain touch-pan-y"
-          onClick={(e) => e.stopPropagation()}
+          className="max-h-[85vh] max-w-[90vw] rounded-lg object-contain select-none"
+          style={{
+            transform: `scale(${scale}) translate(${translate.x / scale}px, ${translate.y / scale}px)`,
+            touchAction: scale > 1 ? "none" : "pan-y",
+          }}
+          onClick={handleTap}
           onTouchStart={onTouchStart}
           onTouchMove={onTouchMove}
           onTouchEnd={onTouchEnd}
+          draggable={false}
         />
 
         {images.length > 1 && (

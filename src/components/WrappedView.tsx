@@ -3,10 +3,10 @@ import { motion, AnimatePresence } from "framer-motion";
 import { Heart, MapPin, Calendar, ChevronLeft, ChevronRight, X, Sparkles } from "lucide-react";
 import { format } from "date-fns";
 import { Button } from "@/components/ui/button";
-import type { Moment } from "@/types/moment";
+import type { MomentWithImages } from "@/hooks/useMoments";
 
 interface WrappedViewProps {
-  moments: Moment[];
+  moments: MomentWithImages[];
   names: { name: string; partnerName: string };
   onClose: () => void;
 }
@@ -16,19 +16,18 @@ export function WrappedView({ moments, names, onClose }: WrappedViewProps) {
   const year = new Date().getFullYear();
 
   const sorted = [...moments].sort(
-    (a, b) => new Date(a.date).getTime() - new Date(b.date).getTime()
+    (a, b) => new Date(a.moment_date).getTime() - new Date(b.moment_date).getTime()
   );
 
   const uniqueLocations = [...new Set(sorted.filter((m) => m.location).map((m) => m.location!))];
   const monthsMap: Record<string, number> = {};
   sorted.forEach((m) => {
-    const month = format(new Date(m.date), "MMMM");
+    const month = format(new Date(m.moment_date), "MMMM");
     monthsMap[month] = (monthsMap[month] || 0) + 1;
   });
   const topMonth = Object.entries(monthsMap).sort((a, b) => b[1] - a[1])[0];
 
   const slides = [
-    // Intro
     () => (
       <div className="flex flex-col items-center justify-center text-center">
         <motion.div initial={{ scale: 0 }} animate={{ scale: 1 }} transition={{ type: "spring" }}>
@@ -41,7 +40,6 @@ export function WrappedView({ moments, names, onClose }: WrappedViewProps) {
         <p className="text-muted-foreground">Your Year Wrapped</p>
       </div>
     ),
-    // Stats
     () => (
       <div className="flex flex-col items-center justify-center text-center">
         <h2 className="mb-8 font-display text-3xl font-bold text-foreground">By the Numbers</h2>
@@ -65,7 +63,6 @@ export function WrappedView({ moments, names, onClose }: WrappedViewProps) {
         </div>
       </div>
     ),
-    // Timeline highlights
     ...sorted.slice(0, 6).map((m) => () => (
       <div className="flex flex-col items-center justify-center text-center">
         {m.images[0] && (
@@ -77,7 +74,7 @@ export function WrappedView({ moments, names, onClose }: WrappedViewProps) {
         <div className="mb-2 flex items-center gap-3 text-sm text-muted-foreground">
           <span className="flex items-center gap-1">
             <Calendar className="h-3.5 w-3.5" />
-            {format(new Date(m.date), "MMMM d")}
+            {format(new Date(m.moment_date), "MMMM d")}
           </span>
           {m.location && (
             <span className="flex items-center gap-1">
@@ -86,10 +83,9 @@ export function WrappedView({ moments, names, onClose }: WrappedViewProps) {
             </span>
           )}
         </div>
-        {m.text && <p className="max-w-sm text-sm text-foreground/80">{m.text}</p>}
+        {m.content && <p className="max-w-sm text-sm text-foreground/80">{m.content}</p>}
       </div>
     )),
-    // Outro
     () => (
       <div className="flex flex-col items-center justify-center text-center">
         <Heart className="mb-4 h-16 w-16 text-rose" fill="currentColor" />
@@ -115,12 +111,10 @@ export function WrappedView({ moments, names, onClose }: WrappedViewProps) {
       exit={{ opacity: 0 }}
       className="fixed inset-0 z-50 flex flex-col bg-background"
     >
-      {/* Close */}
       <button onClick={onClose} className="absolute right-4 top-4 z-50 rounded-full bg-muted p-2 text-foreground hover:bg-muted/80">
         <X className="h-5 w-5" />
       </button>
 
-      {/* Content */}
       <div className="flex flex-1 items-center justify-center p-8">
         <AnimatePresence mode="wait">
           <motion.div
@@ -136,7 +130,6 @@ export function WrappedView({ moments, names, onClose }: WrappedViewProps) {
         </AnimatePresence>
       </div>
 
-      {/* Nav */}
       <div className="flex items-center justify-between p-6">
         <Button variant="ghost" onClick={prev} disabled={page === 0}>
           <ChevronLeft className="h-5 w-5" />

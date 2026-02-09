@@ -1,10 +1,10 @@
 import { motion } from "framer-motion";
 import { MapPin, Calendar, Trash2 } from "lucide-react";
 import { format } from "date-fns";
-import type { Moment } from "@/types/moment";
+import type { MomentWithImages } from "@/hooks/useMoments";
 
 interface MomentCardProps {
-  moment: Moment;
+  moment: MomentWithImages;
   index: number;
   onDelete: (id: string) => void;
 }
@@ -17,7 +17,6 @@ export function MomentCard({ moment, index, onDelete }: MomentCardProps) {
       transition={{ delay: index * 0.08, duration: 0.4 }}
       className="group relative overflow-hidden rounded-2xl border bg-card p-5 shadow-sm transition-shadow hover:shadow-md"
     >
-      {/* Images */}
       {moment.images.length > 0 && (
         <div className={`mb-4 grid gap-2 ${moment.images.length === 1 ? "grid-cols-1" : "grid-cols-2"}`}>
           {moment.images.map((img, i) => (
@@ -33,7 +32,7 @@ export function MomentCard({ moment, index, onDelete }: MomentCardProps) {
       <div className="mb-3 flex flex-wrap items-center gap-3 text-sm text-muted-foreground">
         <span className="flex items-center gap-1">
           <Calendar className="h-3.5 w-3.5" />
-          {format(new Date(moment.date), "MMMM d, yyyy")}
+          {format(new Date(moment.moment_date), "MMMM d, yyyy")}
         </span>
         {moment.location && (
           <span className="flex items-center gap-1">
@@ -43,10 +42,10 @@ export function MomentCard({ moment, index, onDelete }: MomentCardProps) {
         )}
       </div>
 
-      {moment.text && <p className="text-sm leading-relaxed text-foreground/80">{moment.text}</p>}
+      {moment.content && <p className="text-sm leading-relaxed text-foreground/80">{moment.content}</p>}
 
       <div className="mt-3 flex items-center justify-between text-xs text-muted-foreground">
-        <span>by {moment.createdBy}</span>
+        <span>by {moment.createdByName}</span>
         <button
           onClick={() => onDelete(moment.id)}
           className="opacity-0 transition-opacity group-hover:opacity-100 hover:text-destructive"

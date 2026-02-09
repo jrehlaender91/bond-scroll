@@ -76,8 +76,8 @@ const Index = () => {
                 onClick={() => setShowWrapped(true)}
                 disabled={moments.length === 0}
               >
-                <Sparkles className="mr-1 h-4 w-4" />
-                Wrapped
+                <Sparkles className="h-4 w-4 sm:mr-1" />
+                <span className="hidden sm:inline">Wrapped</span>
               </Button>
               <Button variant="ghost" size="icon" onClick={() => setProfileOpen(true)} title="Edit profile">
                 <UserPen className="h-4 w-4" />

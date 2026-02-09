@@ -99,9 +99,14 @@ const Index = () => {
               <div className="mb-4 flex h-20 w-20 items-center justify-center rounded-full bg-blush">
                 <Heart className="h-10 w-10 text-rose" />
               </div>
-              <h2 className="mb-2 font-display text-2xl font-semibold text-foreground">No moments yet</h2>
-              <p className="mb-6 max-w-sm text-muted-foreground">
-                Start capturing the beautiful moments you share together.
+              <h2 className="mb-2 font-display text-2xl font-semibold text-foreground">
+                Welcome, {profile.display_name} & {partnerName}!
+              </h2>
+              <p className="mb-2 max-w-sm text-muted-foreground">
+                This is your shared space to save and revisit the moments that matter most — dates, trips, little things, all of it.
+              </p>
+              <p className="mb-6 max-w-sm text-sm text-muted-foreground">
+                Tap below to add your first memory together.
               </p>
               <Button onClick={() => setAddOpen(true)} size="lg">
                 <Plus className="mr-2 h-5 w-5" />

@@ -1,5 +1,5 @@
 import { useState, useEffect } from "react";
-import { Loader2, Trash2 } from "lucide-react";
+import { Loader2, Trash2, Unlink } from "lucide-react";
 import {
   Dialog,
   DialogContent,
@@ -42,6 +42,7 @@ export function EditProfileDialog({ open, onOpenChange }: EditProfileDialogProps
   const [savingEmail, setSavingEmail] = useState(false);
   const [savingPassword, setSavingPassword] = useState(false);
   const [deleting, setDeleting] = useState(false);
+  const [unlinking, setUnlinking] = useState(false);
 
   useEffect(() => {
     if (profile && open) {
@@ -200,9 +201,60 @@ export function EditProfileDialog({ open, onOpenChange }: EditProfileDialogProps
         </form>
         <Separator />
 
-        {/* Delete Account */}
-        <div className="space-y-2">
+        {/* Unlink Partner & Delete Account */}
+        <div className="space-y-3">
           <p className="text-sm font-medium text-destructive">Danger Zone</p>
+
+          {profile?.couple_id && (
+            <AlertDialog>
+              <AlertDialogTrigger asChild>
+                <Button variant="outline" className="w-full border-destructive/30 text-destructive hover:bg-destructive/10" size="sm">
+                  <Unlink className="mr-2 h-4 w-4" />
+                  Unlink from Partner
+                </Button>
+              </AlertDialogTrigger>
+              <AlertDialogContent>
+                <AlertDialogHeader>
+                  <AlertDialogTitle>Unlink from partner?</AlertDialogTitle>
+                  <AlertDialogDescription>
+                    This will remove the link between you and your partner. Your moments will remain, but you'll both need to re-link to share new ones.
+                  </AlertDialogDescription>
+                </AlertDialogHeader>
+                <AlertDialogFooter>
+                  <AlertDialogCancel>Cancel</AlertDialogCancel>
+                  <AlertDialogAction
+                    onClick={async () => {
+                      setUnlinking(true);
+                      try {
+                        const coupleId = profile!.couple_id!;
+                        // Unlink both partners
+                        const { error } = await supabase
+                          .from("profiles")
+                          .update({ couple_id: null })
+                          .eq("couple_id", coupleId);
+                        if (error) throw error;
+                        // Delete couple record
+                        await supabase.from("couples").delete().eq("id", coupleId);
+                        await refreshProfile();
+                        onOpenChange(false);
+                        toast({ title: "Unlinked", description: "You've been unlinked from your partner." });
+                      } catch (err: any) {
+                        toast({ title: "Error", description: err.message, variant: "destructive" });
+                      } finally {
+                        setUnlinking(false);
+                      }
+                    }}
+                    disabled={unlinking}
+                    className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+                  >
+                    {unlinking ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
+                    Unlink
+                  </AlertDialogAction>
+                </AlertDialogFooter>
+              </AlertDialogContent>
+            </AlertDialog>
+          )}
+
           <AlertDialog>
             <AlertDialogTrigger asChild>
               <Button variant="destructive" className="w-full" size="sm">

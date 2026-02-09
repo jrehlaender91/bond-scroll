@@ -70,6 +70,7 @@ const Index = () => {
           <WrappedView
             moments={filteredMoments}
             names={{ name: profile.display_name, partnerName }}
+            year={selectedYear}
             onClose={() => setShowWrapped(false)}
           />
         )}
@@ -92,7 +93,7 @@ const Index = () => {
                 disabled={filteredMoments.length === 0}
               >
                 <Sparkles className="h-4 w-4 sm:mr-1" />
-                <span className="hidden sm:inline">{selectedYear} Wrapped</span>
+                <span className="hidden sm:inline">Wrapped</span>
               </Button>
               <Button variant="ghost" size="icon" onClick={() => setProfileOpen(true)} title="Edit profile">
                 <UserPen className="h-4 w-4" />

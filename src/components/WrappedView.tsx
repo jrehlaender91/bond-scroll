@@ -8,12 +8,12 @@ import type { MomentWithImages } from "@/hooks/useMoments";
 interface WrappedViewProps {
   moments: MomentWithImages[];
   names: { name: string; partnerName: string };
+  year: number;
   onClose: () => void;
 }
 
-export function WrappedView({ moments, names, onClose }: WrappedViewProps) {
+export function WrappedView({ moments, names, year, onClose }: WrappedViewProps) {
   const [page, setPage] = useState(0);
-  const year = new Date().getFullYear();
 
   const sorted = [...moments].sort(
     (a, b) => new Date(a.moment_date).getTime() - new Date(b.moment_date).getTime()

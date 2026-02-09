@@ -87,6 +87,13 @@ const Index = () => {
               </Button>
             </div>
           </div>
+          {moments.length === 0 && (
+            <div className="mx-auto max-w-3xl px-4 pb-4">
+              <p className="text-sm text-muted-foreground">
+                Your shared space to save and revisit the moments that matter most — dates, trips, little things, all of it.
+              </p>
+            </div>
+          )}
         </header>
 
         <main className="mx-auto max-w-3xl px-4 py-8">
@@ -100,10 +107,10 @@ const Index = () => {
                 <Heart className="h-10 w-10 text-rose" />
               </div>
               <h2 className="mb-2 font-display text-2xl font-semibold text-foreground">
-                Welcome, {profile.display_name} & {partnerName}!
+                {profile.display_name} & {partnerName}
               </h2>
               <p className="mb-2 max-w-sm text-muted-foreground">
-                This is your shared space to save and revisit the moments that matter most — dates, trips, little things, all of it.
+                Your shared space to save and revisit the moments that matter most — dates, trips, little things, all of it.
               </p>
               <p className="mb-6 max-w-sm text-sm text-muted-foreground">
                 Tap below to add your first memory together.

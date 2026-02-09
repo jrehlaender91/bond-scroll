@@ -194,6 +194,10 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      create_couple_and_invite: {
+        Args: { p_invitee_email: string }
+        Returns: Json
+      }
       get_user_couple_id: { Args: never; Returns: string }
       is_couple_member: { Args: { p_couple_id: string }; Returns: boolean }
     }

@@ -49,30 +49,10 @@ export function PartnerLink() {
     if (!user || !partnerEmail.trim()) return;
     setSending(true);
     try {
-      // Create couple first
-      const { data: couple, error: coupleErr } = await supabase
-        .from("couples")
-        .insert({})
-        .select()
-        .single();
-      if (coupleErr) throw coupleErr;
-
-      // Link self to couple
-      const { error: profileErr } = await supabase
-        .from("profiles")
-        .update({ couple_id: couple.id })
-        .eq("id", user.id);
-      if (profileErr) throw profileErr;
-
-      // Create invite
-      const { error: inviteErr } = await supabase
-        .from("couple_invites")
-        .insert({
-          inviter_id: user.id,
-          invitee_email: partnerEmail.trim().toLowerCase(),
-          couple_id: couple.id,
-        });
-      if (inviteErr) throw inviteErr;
+      const { error } = await supabase.rpc("create_couple_and_invite", {
+        p_invitee_email: partnerEmail.trim().toLowerCase(),
+      });
+      if (error) throw error;
 
       await refreshProfile();
       toast({ title: "Invite sent!", description: `Tell ${partnerEmail} to sign up and they'll see your invite.` });

@@ -56,7 +56,7 @@ export default function Auth() {
         </motion.div>
 
         <h1 className="mb-2 font-display text-4xl font-bold text-foreground">Our Moments</h1>
-        <p className="mb-4 text-muted-foreground">Save and revisit the moments that matter most — together.</p>
+        <p className="mb-6 text-muted-foreground">Save and revisit the moments that matter most — together.</p>
 
         <form onSubmit={handleSubmit} className="space-y-5 text-left">
           {mode === "signup" && (

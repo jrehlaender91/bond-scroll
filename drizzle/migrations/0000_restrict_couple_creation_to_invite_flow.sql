@@ -1,0 +1,1 @@
+DROP POLICY IF EXISTS "Anyone authenticated can create couples" ON public.couples;

@@ -1,6 +1,12 @@
 import { useState, useCallback, useEffect } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
+import { compressImage } from "@/lib/images";
+
+const BUCKET = "moment-photos";
+const SIGNED_URL_SECONDS = 60 * 60;
+
+export const MAX_PHOTOS_PER_MOMENT = 10;
 
 export interface MomentWithImages {
   id: string;
@@ -11,7 +17,8 @@ export interface MomentWithImages {
   created_by: string;
   couple_id: string;
   created_at: string;
-  images: string[]; // storage URLs
+  images: string[]; // signed URLs, same order as imagePaths
+  imagePaths: string[]; // storage paths, used to delete photos
   createdByName?: string;
 }
 
@@ -39,29 +46,33 @@ export function useMoments() {
       return;
     }
 
-    // Fetch images for each moment
     const { data: imagesData } = await supabase
       .from("moment_images")
-      .select("*")
-      .in("moment_id", momentsData.map((m: any) => m.id));
+      .select("moment_id, storage_path, created_at")
+      .in("moment_id", momentsData.map((m) => m.id))
+      .order("created_at");
 
-    const imagesByMoment: Record<string, string[]> = {};
-    if (imagesData) {
-      for (const img of imagesData as any[]) {
-        const { data: urlData } = supabase.storage
-          .from("moment-photos")
-          .getPublicUrl(img.storage_path);
-        if (!imagesByMoment[img.moment_id]) imagesByMoment[img.moment_id] = [];
-        // Use signed URL for private bucket
-        const { data: signedData } = await supabase.storage
-          .from("moment-photos")
-          .createSignedUrl(img.storage_path, 3600);
-        imagesByMoment[img.moment_id].push(signedData?.signedUrl || urlData.publicUrl);
+    // One request for every photo's signed URL instead of one request per photo.
+    const paths = (imagesData ?? []).map((img) => img.storage_path);
+    const urlByPath = new Map<string, string>();
+    if (paths.length > 0) {
+      const { data: signed } = await supabase.storage.from(BUCKET).createSignedUrls(paths, SIGNED_URL_SECONDS);
+      for (const s of signed ?? []) {
+        if (s.path && s.signedUrl) urlByPath.set(s.path, s.signedUrl);
       }
     }
 
+    const imagesByMoment: Record<string, { paths: string[]; urls: string[] }> = {};
+    for (const img of imagesData ?? []) {
+      const url = urlByPath.get(img.storage_path);
+      if (!url) continue;
+      const entry = (imagesByMoment[img.moment_id] ??= { paths: [], urls: [] });
+      entry.paths.push(img.storage_path);
+      entry.urls.push(url);
+    }
+
     setMoments(
-      momentsData.map((m: any) => ({
+      momentsData.map((m) => ({
         id: m.id,
         title: m.title,
         moment_date: m.moment_date,
@@ -70,8 +81,9 @@ export function useMoments() {
         created_by: m.created_by,
         couple_id: m.couple_id,
         created_at: m.created_at,
-        images: imagesByMoment[m.id] || [],
-        createdByName: m.creator?.display_name || "Unknown",
+        images: imagesByMoment[m.id]?.urls ?? [],
+        imagePaths: imagesByMoment[m.id]?.paths ?? [],
+        createdByName: (m.creator as { display_name: string } | null)?.display_name || "Unknown",
       }))
     );
     setLoading(false);
@@ -80,6 +92,24 @@ export function useMoments() {
   useEffect(() => {
     fetchMoments();
   }, [fetchMoments]);
+
+  const uploadImages = useCallback(
+    async (momentId: string, files: File[]) => {
+      if (!profile?.couple_id) return;
+      await Promise.all(
+        files.map(async (original) => {
+          const file = await compressImage(original);
+          const ext = file.name.split(".").pop()?.toLowerCase() || "jpg";
+          const path = `${profile.couple_id}/${momentId}/${crypto.randomUUID()}.${ext}`;
+          const { error } = await supabase.storage.from(BUCKET).upload(path, file, { contentType: file.type });
+          if (!error) {
+            await supabase.from("moment_images").insert({ moment_id: momentId, storage_path: path });
+          }
+        })
+      );
+    },
+    [profile?.couple_id]
+  );
 
   const addMoment = useCallback(
     async (input: { title: string; date: string; text: string; location?: string; imageFiles: File[] }) => {
@@ -100,27 +130,17 @@ export function useMoments() {
 
       if (error || !moment) throw error;
 
-      // Upload images
-      for (const file of input.imageFiles) {
-        const path = `${profile.couple_id}/${(moment as any).id}/${crypto.randomUUID()}.${file.name.split(".").pop()}`;
-        const { error: uploadErr } = await supabase.storage
-          .from("moment-photos")
-          .upload(path, file);
-        if (!uploadErr) {
-          await supabase.from("moment_images").insert({
-            moment_id: (moment as any).id,
-            storage_path: path,
-          });
-        }
-      }
-
+      await uploadImages(moment.id, input.imageFiles);
       await fetchMoments();
     },
-    [profile, fetchMoments]
+    [profile, fetchMoments, uploadImages]
   );
 
   const updateMoment = useCallback(
-    async (id: string, input: { title: string; date: string; text: string; location?: string; newImageFiles: File[]; removedImageUrls: string[] }) => {
+    async (
+      id: string,
+      input: { title: string; date: string; text: string; location?: string; newImageFiles: File[]; removedImagePaths: string[] }
+    ) => {
       if (!profile?.couple_id) return;
 
       const { error } = await supabase
@@ -135,58 +155,23 @@ export function useMoments() {
 
       if (error) throw error;
 
-      // Remove images that were deleted
-      if (input.removedImageUrls.length > 0) {
-        // Find storage paths for removed URLs
-        const { data: allImages } = await supabase
-          .from("moment_images")
-          .select("id, storage_path")
-          .eq("moment_id", id);
-
-        if (allImages) {
-          for (const img of allImages as any[]) {
-            const { data: signedData } = await supabase.storage
-              .from("moment-photos")
-              .createSignedUrl(img.storage_path, 3600);
-            if (signedData && input.removedImageUrls.includes(signedData.signedUrl)) {
-              await supabase.storage.from("moment-photos").remove([img.storage_path]);
-              await supabase.from("moment_images").delete().eq("id", img.id);
-            }
-          }
-        }
+      if (input.removedImagePaths.length > 0) {
+        await supabase.storage.from(BUCKET).remove(input.removedImagePaths);
+        await supabase.from("moment_images").delete().eq("moment_id", id).in("storage_path", input.removedImagePaths);
       }
 
-      // Upload new images
-      for (const file of input.newImageFiles) {
-        const path = `${profile.couple_id}/${id}/${crypto.randomUUID()}.${file.name.split(".").pop()}`;
-        const { error: uploadErr } = await supabase.storage
-          .from("moment-photos")
-          .upload(path, file);
-        if (!uploadErr) {
-          await supabase.from("moment_images").insert({
-            moment_id: id,
-            storage_path: path,
-          });
-        }
-      }
-
+      await uploadImages(id, input.newImageFiles);
       await fetchMoments();
     },
-    [profile, fetchMoments]
+    [profile, fetchMoments, uploadImages]
   );
 
   const deleteMoment = useCallback(
     async (id: string) => {
-      // Delete images from storage first
-      const { data: images } = await supabase
-        .from("moment_images")
-        .select("storage_path")
-        .eq("moment_id", id);
+      const { data: images } = await supabase.from("moment_images").select("storage_path").eq("moment_id", id);
 
       if (images && images.length > 0) {
-        await supabase.storage
-          .from("moment-photos")
-          .remove((images as any[]).map((i) => i.storage_path));
+        await supabase.storage.from(BUCKET).remove(images.map((i) => i.storage_path));
       }
 
       await supabase.from("moments").delete().eq("id", id);

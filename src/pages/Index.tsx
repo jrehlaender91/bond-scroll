@@ -1,13 +1,16 @@
 import { useState, useEffect, useMemo } from "react";
 import { AnimatePresence } from "framer-motion";
-import { Plus, Sparkles, Heart, LogOut, Loader2, UserPen, ChevronDown } from "lucide-react";
+import { Plus, Sparkles, Heart, LogOut, Loader2, UserPen, ChevronDown, Search, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { AddMomentDialog } from "@/components/AddMomentDialog";
 import { MomentCard } from "@/components/MomentCard";
 import { WrappedView } from "@/components/WrappedView";
 import { PartnerLink } from "@/components/PartnerLink";
 import { EditProfileDialog } from "@/components/EditProfileDialog";
+import { OnThisDay } from "@/components/OnThisDay";
+import { parseLocalDate } from "@/lib/dates";
 import { useMoments, type MomentWithImages } from "@/hooks/useMoments";
 import { useAuth } from "@/hooks/useAuth";
 import { supabase } from "@/integrations/supabase/client";
@@ -21,19 +24,48 @@ const Index = () => {
   const [editingMoment, setEditingMoment] = useState<MomentWithImages | null>(null);
   const [profileOpen, setProfileOpen] = useState(false);
   const [selectedYear, setSelectedYear] = useState<number>(new Date().getFullYear());
+  const [query, setQuery] = useState("");
+  const [scrollTarget, setScrollTarget] = useState<string | null>(null);
 
   // Derive available years from moments
   const availableYears = useMemo(() => {
-    const years = new Set(moments.map((m) => new Date(m.moment_date).getFullYear()));
+    const years = new Set(moments.map((m) => parseLocalDate(m.moment_date).getFullYear()));
     years.add(new Date().getFullYear()); // always include current year
     return Array.from(years).sort((a, b) => b - a);
   }, [moments]);
 
   // Filter moments by selected year
-  const filteredMoments = useMemo(
-    () => moments.filter((m) => new Date(m.moment_date).getFullYear() === selectedYear),
+  const yearMoments = useMemo(
+    () => moments.filter((m) => parseLocalDate(m.moment_date).getFullYear() === selectedYear),
     [moments, selectedYear]
   );
+
+  // A search looks across every year.
+  const searchTerm = query.trim().toLowerCase();
+  const filteredMoments = useMemo(() => {
+    if (!searchTerm) return yearMoments;
+    return moments.filter((m) =>
+      [m.title, m.content, m.location ?? ""].some((field) => field.toLowerCase().includes(searchTerm))
+    );
+  }, [moments, yearMoments, searchTerm]);
+
+  const openMoment = (moment: MomentWithImages) => {
+    setQuery("");
+    setSelectedYear(parseLocalDate(moment.moment_date).getFullYear());
+    setScrollTarget(moment.id);
+  };
+
+  // Scroll once the target moment's card is on screen.
+  useEffect(() => {
+    if (!scrollTarget) return;
+    const el = document.getElementById(`moment-${scrollTarget}`);
+    if (!el) return;
+    el.scrollIntoView({ behavior: "smooth", block: "start" });
+    el.classList.add("ring-2", "ring-rose");
+    const timer = setTimeout(() => el.classList.remove("ring-2", "ring-rose"), 2000);
+    setScrollTarget(null);
+    return () => clearTimeout(timer);
+  }, [scrollTarget, filteredMoments]);
 
   // Fetch partner's name
   useEffect(() => {
@@ -68,7 +100,7 @@ const Index = () => {
       <AnimatePresence>
         {showWrapped && (
           <WrappedView
-            moments={filteredMoments}
+            moments={yearMoments}
             names={{ name: profile.display_name, partnerName }}
             year={selectedYear}
             onClose={() => setShowWrapped(false)}
@@ -90,7 +122,7 @@ const Index = () => {
                 variant="outline"
                 size="sm"
                 onClick={() => setShowWrapped(true)}
-                disabled={filteredMoments.length === 0}
+                disabled={yearMoments.length === 0}
               >
                 <Sparkles className="h-4 w-4 sm:mr-1" />
                 <span className="hidden sm:inline">Wrapped</span>
@@ -138,7 +170,33 @@ const Index = () => {
             </div>
           ) : (
             <>
-              {availableYears.length > 1 && (
+              {!searchTerm && <OnThisDay moments={moments} onOpen={openMoment} />}
+
+              <div className="relative mb-4">
+                <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+                <Input
+                  value={query}
+                  onChange={(e) => setQuery(e.target.value)}
+                  placeholder="Search moments, places…"
+                  className="bg-card pl-9 pr-9"
+                  aria-label="Search moments"
+                />
+                {query && (
+                  <button
+                    onClick={() => setQuery("")}
+                    className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
+                    aria-label="Clear search"
+                  >
+                    <X className="h-4 w-4" />
+                  </button>
+                )}
+              </div>
+
+              {searchTerm ? (
+                <p className="mb-6 text-sm text-muted-foreground">
+                  {filteredMoments.length} result{filteredMoments.length !== 1 ? "s" : ""} across all years
+                </p>
+              ) : availableYears.length > 1 && (
                 <div className="mb-6 flex items-center gap-2">
                   <DropdownMenu>
                     <DropdownMenuTrigger asChild>
@@ -165,7 +223,9 @@ const Index = () => {
                 </div>
               )}
               {filteredMoments.length === 0 ? (
-                <p className="py-16 text-center text-muted-foreground">No moments in {selectedYear} yet.</p>
+                <p className="py-16 text-center text-muted-foreground">
+                  {searchTerm ? `No moments match "${query.trim()}".` : `No moments in ${selectedYear} yet.`}
+                </p>
               ) : (
                 <div className="grid gap-5 sm:grid-cols-2">
                   {filteredMoments.map((moment, i) => (

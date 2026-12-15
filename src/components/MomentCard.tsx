@@ -4,6 +4,9 @@ import { MapPin, Calendar, Trash2, Pencil } from "lucide-react";
 import { format } from "date-fns";
 import type { MomentWithImages } from "@/hooks/useMoments";
 import { ImageGallery } from "@/components/ImageGallery";
+import { parseLocalDate } from "@/lib/dates";
+
+const MAX_THUMBNAILS = 4;
 import {
   AlertDialog,
   AlertDialogAction,
@@ -39,19 +42,29 @@ export function MomentCard({ moment, index, onDelete, onEdit }: MomentCardProps)
         initial={{ opacity: 0, y: 20 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ delay: index * 0.08, duration: 0.4 }}
-        className="group relative flex flex-col overflow-hidden rounded-2xl border bg-card p-5 shadow-sm transition-shadow hover:shadow-md"
+        id={`moment-${moment.id}`}
+        className="group relative flex scroll-mt-24 flex-col overflow-hidden rounded-2xl border bg-card p-5 shadow-sm transition-shadow hover:shadow-md"
       >
         {moment.images.length > 0 && (
           <div className={`mb-4 grid gap-2 ${moment.images.length === 1 ? "grid-cols-1" : "grid-cols-2"}`}>
-            {moment.images.map((img, i) => (
-              <div
-                key={i}
-                className="aspect-[4/3] cursor-pointer overflow-hidden rounded-xl"
-                onClick={() => { setGalleryIndex(i); setGalleryOpen(true); }}
-              >
-                <img src={img} alt="" className="h-full w-full object-cover transition-transform group-hover:scale-105" />
-              </div>
-            ))}
+            {moment.images.slice(0, MAX_THUMBNAILS).map((img, i) => {
+              const hidden = moment.images.length - MAX_THUMBNAILS;
+              const showMore = i === MAX_THUMBNAILS - 1 && hidden > 0;
+              return (
+                <div
+                  key={moment.imagePaths[i] ?? i}
+                  className="relative aspect-[4/3] cursor-pointer overflow-hidden rounded-xl"
+                  onClick={() => { setGalleryIndex(i); setGalleryOpen(true); }}
+                >
+                  <img src={img} alt="" loading="lazy" className="h-full w-full object-cover transition-transform group-hover:scale-105" />
+                  {showMore && (
+                    <div className="absolute inset-0 flex items-center justify-center bg-foreground/50 font-display text-2xl font-semibold text-background">
+                      +{hidden}
+                    </div>
+                  )}
+                </div>
+              );
+            })}
           </div>
         )}
 
@@ -60,7 +73,7 @@ export function MomentCard({ moment, index, onDelete, onEdit }: MomentCardProps)
       <div className="mb-3 flex flex-wrap items-center gap-3 text-sm text-muted-foreground">
         <span className="flex items-center gap-1">
           <Calendar className="h-3.5 w-3.5" />
-          {format(new Date(moment.moment_date), "MMMM d, yyyy")}
+          {format(parseLocalDate(moment.moment_date), "MMMM d, yyyy")}
         </span>
         {moment.location && (
           <span className="flex items-center gap-1">

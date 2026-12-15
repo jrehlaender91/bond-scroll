@@ -11,25 +11,31 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
-import type { MomentWithImages } from "@/hooks/useMoments";
+import { MAX_PHOTOS_PER_MOMENT, type MomentWithImages } from "@/hooks/useMoments";
+import { todayLocalISO } from "@/lib/dates";
+
+interface ExistingImage {
+  url: string;
+  path: string;
+}
 
 interface AddMomentDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   onAdd: (input: { title: string; date: string; text: string; location?: string; imageFiles: File[] }) => Promise<void>;
-  onEdit?: (id: string, input: { title: string; date: string; text: string; location?: string; newImageFiles: File[]; removedImageUrls: string[] }) => Promise<void>;
+  onEdit?: (id: string, input: { title: string; date: string; text: string; location?: string; newImageFiles: File[]; removedImagePaths: string[] }) => Promise<void>;
   editingMoment?: MomentWithImages | null;
 }
 
 export function AddMomentDialog({ open, onOpenChange, onAdd, onEdit, editingMoment }: AddMomentDialogProps) {
   const [title, setTitle] = useState("");
-  const [date, setDate] = useState(new Date().toISOString().split("T")[0]);
+  const [date, setDate] = useState(todayLocalISO());
   const [text, setText] = useState("");
   const [location, setLocation] = useState("");
   const [files, setFiles] = useState<File[]>([]);
   const [newPreviews, setNewPreviews] = useState<string[]>([]);
-  const [existingImages, setExistingImages] = useState<string[]>([]);
-  const [removedImageUrls, setRemovedImageUrls] = useState<string[]>([]);
+  const [existingImages, setExistingImages] = useState<ExistingImage[]>([]);
+  const [removedImagePaths, setRemovedImagePaths] = useState<string[]>([]);
   const [submitting, setSubmitting] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
 
@@ -41,8 +47,8 @@ export function AddMomentDialog({ open, onOpenChange, onAdd, onEdit, editingMome
       setDate(editingMoment.moment_date);
       setText(editingMoment.content || "");
       setLocation(editingMoment.location || "");
-      setExistingImages(editingMoment.images);
-      setRemovedImageUrls([]);
+      setExistingImages(editingMoment.images.map((url, i) => ({ url, path: editingMoment.imagePaths[i] })));
+      setRemovedImagePaths([]);
       setFiles([]);
       setNewPreviews([]);
     }
@@ -50,39 +56,35 @@ export function AddMomentDialog({ open, onOpenChange, onAdd, onEdit, editingMome
 
   const reset = () => {
     setTitle("");
-    setDate(new Date().toISOString().split("T")[0]);
+    setDate(todayLocalISO());
     setText("");
     setLocation("");
     setFiles([]);
     setNewPreviews([]);
     setExistingImages([]);
-    setRemovedImageUrls([]);
+    setRemovedImagePaths([]);
   };
 
   const totalImages = existingImages.length + newPreviews.length;
 
   const handleFiles = (e: React.ChangeEvent<HTMLInputElement>) => {
     const newFiles = Array.from(e.target.files || []);
-    newFiles.forEach((file) => {
-      if (totalImages + files.length >= 4) return;
-      const reader = new FileReader();
-      reader.onload = () => {
-        setNewPreviews((prev) => (prev.length + existingImages.length < 4 ? [...prev, reader.result as string] : prev));
-        setFiles((prev) => (prev.length + existingImages.length < 4 ? [...prev, file] : prev));
-      };
-      reader.readAsDataURL(file);
-    });
+    const room = MAX_PHOTOS_PER_MOMENT - totalImages;
+    const accepted = newFiles.slice(0, Math.max(0, room));
+    setFiles((prev) => [...prev, ...accepted]);
+    setNewPreviews((prev) => [...prev, ...accepted.map((file) => URL.createObjectURL(file))]);
     if (fileRef.current) fileRef.current.value = "";
   };
 
   const removeNewImage = (index: number) => {
+    URL.revokeObjectURL(newPreviews[index]);
     setNewPreviews((prev) => prev.filter((_, i) => i !== index));
     setFiles((prev) => prev.filter((_, i) => i !== index));
   };
 
-  const removeExistingImage = (url: string) => {
-    setExistingImages((prev) => prev.filter((img) => img !== url));
-    setRemovedImageUrls((prev) => [...prev, url]);
+  const removeExistingImage = (image: ExistingImage) => {
+    setExistingImages((prev) => prev.filter((img) => img.path !== image.path));
+    setRemovedImagePaths((prev) => [...prev, image.path]);
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -97,7 +99,7 @@ export function AddMomentDialog({ open, onOpenChange, onAdd, onEdit, editingMome
           text: text.trim(),
           location: location.trim() || undefined,
           newImageFiles: files,
-          removedImageUrls,
+          removedImagePaths,
         });
       } else {
         await onAdd({
@@ -145,11 +147,11 @@ export function AddMomentDialog({ open, onOpenChange, onAdd, onEdit, editingMome
           </div>
 
           <div className="space-y-2">
-            <Label>Photos (up to 4)</Label>
+            <Label>Photos (up to {MAX_PHOTOS_PER_MOMENT})</Label>
             <div className="flex flex-wrap gap-2">
               {existingImages.map((img) => (
-                <div key={img} className="relative h-20 w-20 overflow-hidden rounded-lg border">
-                  <img src={img} alt="" className="h-full w-full object-cover" />
+                <div key={img.path} className="relative h-20 w-20 overflow-hidden rounded-lg border">
+                  <img src={img.url} alt="" className="h-full w-full object-cover" />
                   <button type="button" onClick={() => removeExistingImage(img)} className="absolute right-0.5 top-0.5 rounded-full bg-foreground/70 p-0.5 text-background hover:bg-foreground">
                     <X className="h-3 w-3" />
                   </button>
@@ -163,7 +165,7 @@ export function AddMomentDialog({ open, onOpenChange, onAdd, onEdit, editingMome
                   </button>
                 </div>
               ))}
-              {existingImages.length + newPreviews.length < 4 && (
+              {totalImages < MAX_PHOTOS_PER_MOMENT && (
                 <button type="button" onClick={() => fileRef.current?.click()} className="flex h-20 w-20 items-center justify-center rounded-lg border-2 border-dashed border-muted-foreground/30 text-muted-foreground hover:border-primary hover:text-primary transition-colors">
                   <ImagePlus className="h-6 w-6" />
                 </button>

@@ -131,9 +131,12 @@ export function WrappedView({ moments, names, year, onClose }: WrappedViewProps)
       <div className="flex flex-col items-center justify-center text-center">
         <p className="mb-4 font-display text-sm uppercase tracking-[0.3em] text-rose">{label}</p>
         {m.images[0] && (
-          <div className="mb-4 h-56 w-full max-w-sm overflow-hidden rounded-2xl">
-            <img src={m.images[0]} alt="" className="h-full w-full object-cover" />
-          </div>
+          <img
+            src={m.images[0]}
+            alt=""
+            draggable={false}
+            className="mb-4 max-h-[50vh] w-auto max-w-full rounded-2xl object-contain shadow-sm"
+          />
         )}
         <h3 className="mb-2 font-display text-2xl font-semibold text-foreground">{m.title}</h3>
         <div className="mb-2 flex flex-wrap items-center justify-center gap-3 text-sm text-muted-foreground">

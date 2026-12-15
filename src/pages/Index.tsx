@@ -27,6 +27,20 @@ const Index = () => {
   const [query, setQuery] = useState("");
   const [scrollTarget, setScrollTarget] = useState<string | null>(null);
 
+  // Home-screen shortcut: /new (or /?new=1) opens the "New Moment" form right away.
+  useEffect(() => {
+    if (window.location.pathname === "/new") {
+      setAddOpen(true);
+      return;
+    }
+    const params = new URLSearchParams(window.location.search);
+    if (params.get("new") !== "1") return;
+    setAddOpen(true);
+    params.delete("new");
+    const rest = params.toString();
+    window.history.replaceState(null, "", window.location.pathname + (rest ? `?${rest}` : ""));
+  }, []);
+
   // Derive available years from moments
   const availableYears = useMemo(() => {
     const years = new Set(moments.map((m) => parseLocalDate(m.moment_date).getFullYear()));

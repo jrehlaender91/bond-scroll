@@ -5,19 +5,46 @@ const QUALITY = 0.85;
 const THUMB_SIDE = 720;
 const THUMB_QUALITY = 0.8;
 
-async function resize(file: File, maxSide: number, quality: number): Promise<Blob | null> {
-  if (!file.type.startsWith("image/") || file.type === "image/gif") return null;
+type Source = { image: CanvasImageSource; width: number; height: number; done: () => void };
+
+// iPhone Safari can refuse createImageBitmap on 48 MP camera photos (memory),
+// while an <img> of the same file decodes fine: try one, then the other.
+async function decode(file: File): Promise<Source | null> {
   try {
     const bitmap = await createImageBitmap(file, { imageOrientation: "from-image" });
-    const scale = Math.min(1, maxSide / Math.max(bitmap.width, bitmap.height));
+    return { image: bitmap, width: bitmap.width, height: bitmap.height, done: () => bitmap.close() };
+  } catch {
+    const url = URL.createObjectURL(file);
+    try {
+      const img = new Image();
+      img.decoding = "async";
+      img.src = url;
+      await img.decode();
+      return { image: img, width: img.naturalWidth, height: img.naturalHeight, done: () => URL.revokeObjectURL(url) };
+    } catch {
+      URL.revokeObjectURL(url);
+      return null;
+    }
+  }
+}
+
+async function resize(file: File, maxSide: number, quality: number): Promise<Blob | null> {
+  if (!file.type.startsWith("image/") || file.type === "image/gif") return null;
+  const src = await decode(file);
+  if (!src || !src.width || !src.height) return null;
+  try {
+    const scale = Math.min(1, maxSide / Math.max(src.width, src.height));
     const canvas = document.createElement("canvas");
-    canvas.width = Math.round(bitmap.width * scale);
-    canvas.height = Math.round(bitmap.height * scale);
-    canvas.getContext("2d")!.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
-    bitmap.close();
-    return await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, "image/jpeg", quality));
+    canvas.width = Math.round(src.width * scale);
+    canvas.height = Math.round(src.height * scale);
+    canvas.getContext("2d")!.drawImage(src.image, 0, 0, canvas.width, canvas.height);
+    const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, "image/jpeg", quality));
+    canvas.width = canvas.height = 0; // free the canvas memory at once (Safari keeps it otherwise)
+    return blob;
   } catch {
     return null;
+  } finally {
+    src.done();
   }
 }
 

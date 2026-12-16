@@ -1,7 +1,8 @@
-import { useState, useCallback, useEffect } from "react";
+import { useState, useCallback, useEffect, useRef } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
 import { compressImage } from "@/lib/images";
+import { optimizeLargePhotos } from "@/lib/optimizePhotos";
 
 const BUCKET = "moment-photos";
 const SIGNED_URL_SECONDS = 60 * 60;
@@ -87,7 +88,15 @@ export function useMoments() {
       }))
     );
     setLoading(false);
+
+    // Shrink old full-size photos in the background, then show the lighter copies.
+    const coupleId = profile.couple_id;
+    optimizeLargePhotos(coupleId, momentsData.map((m) => m.id)).then((n) => {
+      if (n > 0) fetchMomentsRef.current?.();
+    });
   }, [profile?.couple_id]);
+  const fetchMomentsRef = useRef<() => void>();
+  fetchMomentsRef.current = fetchMoments;
 
   useEffect(() => {
     fetchMoments();

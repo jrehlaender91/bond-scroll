@@ -16,7 +16,7 @@ import { useAuth } from "@/hooks/useAuth";
 import { supabase } from "@/integrations/supabase/client";
 
 const Index = () => {
-  const { user, profile, loading: authLoading, signOut } = useAuth();
+  const { user, profile, loading: authLoading, profileStatus, refreshProfile, signOut } = useAuth();
   const { moments, loading: momentsLoading, addMoment, updateMoment, deleteMoment } = useMoments();
   const [addOpen, setAddOpen] = useState(false);
   const [showWrapped, setShowWrapped] = useState(false);
@@ -96,10 +96,20 @@ const Index = () => {
     fetchPartner();
   }, [profile?.couple_id, user]);
 
-  if (authLoading) {
+  if (authLoading || (profileStatus === "loading" && !profile)) {
     return (
       <div className="flex min-h-screen items-center justify-center bg-background">
         <Loader2 className="h-8 w-8 animate-spin text-primary" />
+      </div>
+    );
+  }
+
+  // Couldn't read the profile (offline, or the session is still refreshing): never show the invite screen for that.
+  if (profileStatus === "error" && !profile) {
+    return (
+      <div className="flex min-h-screen flex-col items-center justify-center gap-4 bg-background px-6 text-center">
+        <p className="text-muted-foreground">Couldn't load your moments. Check your connection.</p>
+        <Button onClick={() => refreshProfile()}>Try again</Button>
       </div>
     );
   }

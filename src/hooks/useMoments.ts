@@ -41,8 +41,8 @@ export function useMoments() {
       .eq("couple_id", profile.couple_id)
       .order("moment_date", { ascending: false });
 
+    // A failed read (offline, waking up) keeps what is on screen instead of emptying it.
     if (!momentsData) {
-      setMoments([]);
       setLoading(false);
       return;
     }
@@ -100,6 +100,27 @@ export function useMoments() {
 
   useEffect(() => {
     fetchMoments();
+  }, [fetchMoments]);
+
+  // An installed app on iPhone stays open in the background for days. When it comes back,
+  // load again: new moments from the partner, and fresh photo links (they expire after an hour).
+  useEffect(() => {
+    let last = Date.now();
+    const onVisible = () => {
+      if (document.visibilityState !== "visible" || Date.now() - last < 30_000) return;
+      last = Date.now();
+      fetchMoments();
+    };
+    document.addEventListener("visibilitychange", onVisible);
+    window.addEventListener("pageshow", onVisible);
+    const timer = window.setInterval(() => {
+      if (document.visibilityState === "visible") { last = Date.now(); fetchMoments(); }
+    }, 45 * 60 * 1000);
+    return () => {
+      document.removeEventListener("visibilitychange", onVisible);
+      window.removeEventListener("pageshow", onVisible);
+      window.clearInterval(timer);
+    };
   }, [fetchMoments]);
 
   const uploadImages = useCallback(

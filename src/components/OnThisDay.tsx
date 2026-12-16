@@ -65,7 +65,7 @@ export function OnThisDay({ moments, onOpen }: OnThisDayProps) {
               className="flex w-72 shrink-0 snap-start items-center gap-3 rounded-2xl border bg-blush/60 p-3 text-left transition-colors hover:bg-blush"
             >
               {moment.images[0] ? (
-                <img src={moment.images[0]} alt="" className="h-16 w-16 shrink-0 rounded-xl object-cover" />
+                <img src={moment.thumbs[0]} alt="" className="h-16 w-16 shrink-0 rounded-xl object-cover" />
               ) : (
                 <div className="flex h-16 w-16 shrink-0 items-center justify-center rounded-xl bg-background/60">
                   <History className="h-6 w-6 text-rose" />

@@ -26,8 +26,8 @@ function pickHighlight(moments: MomentWithImages[]) {
 
 // Spread the collage across the year: one photo per moment first, then extra photos.
 function pickCollage(moments: MomentWithImages[]) {
-  const firsts = moments.filter((m) => m.images.length > 0).map((m) => m.images[0]);
-  const rest = moments.flatMap((m) => m.images.slice(1));
+  const firsts = moments.filter((m) => m.images.length > 0).map((m) => m.thumbs[0]);
+  const rest = moments.flatMap((m) => m.thumbs.slice(1));
   const pool = firsts.length >= COLLAGE_SIZE ? firsts : [...firsts, ...rest];
   if (pool.length <= COLLAGE_SIZE) return pool;
   const step = pool.length / COLLAGE_SIZE;

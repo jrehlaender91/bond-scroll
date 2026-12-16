@@ -47,7 +47,7 @@ export function MomentCard({ moment, index, onDelete, onEdit }: MomentCardProps)
       >
         {moment.images.length > 0 && (
           <div className={`mb-4 grid gap-2 ${moment.images.length === 1 ? "grid-cols-1" : "grid-cols-2"}`}>
-            {moment.images.slice(0, MAX_THUMBNAILS).map((img, i) => {
+            {moment.thumbs.slice(0, MAX_THUMBNAILS).map((img, i) => {
               const hidden = moment.images.length - MAX_THUMBNAILS;
               const showMore = i === MAX_THUMBNAILS - 1 && hidden > 0;
               return (

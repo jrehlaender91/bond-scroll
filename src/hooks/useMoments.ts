@@ -1,7 +1,7 @@
 import { useState, useCallback, useEffect, useRef } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
-import { compressImage } from "@/lib/images";
+import { compressImage, makeThumbnail, thumbPathOf } from "@/lib/images";
 import { optimizeLargePhotos } from "@/lib/optimizePhotos";
 
 const BUCKET = "moment-photos";
@@ -19,6 +19,7 @@ export interface MomentWithImages {
   couple_id: string;
   created_at: string;
   images: string[]; // signed URLs, same order as imagePaths
+  thumbs: string[]; // small copies for lists (the full photo where none exists yet)
   imagePaths: string[]; // storage paths, used to delete photos
   createdByName?: string;
 }
@@ -57,19 +58,24 @@ export function useMoments() {
     const paths = (imagesData ?? []).map((img) => img.storage_path);
     const urlByPath = new Map<string, string>();
     if (paths.length > 0) {
-      const { data: signed } = await supabase.storage.from(BUCKET).createSignedUrls(paths, SIGNED_URL_SECONDS);
-      for (const s of signed ?? []) {
+      // Full photos and their small copies in 2 requests; a missing small copy falls back to the full photo.
+      const [{ data: full }, { data: small }] = await Promise.all([
+        supabase.storage.from(BUCKET).createSignedUrls(paths, SIGNED_URL_SECONDS),
+        supabase.storage.from(BUCKET).createSignedUrls(paths.map(thumbPathOf), SIGNED_URL_SECONDS),
+      ]);
+      for (const s of [...(full ?? []), ...(small ?? [])]) {
         if (s.path && s.signedUrl) urlByPath.set(s.path, s.signedUrl);
       }
     }
 
-    const imagesByMoment: Record<string, { paths: string[]; urls: string[] }> = {};
+    const imagesByMoment: Record<string, { paths: string[]; urls: string[]; thumbs: string[] }> = {};
     for (const img of imagesData ?? []) {
       const url = urlByPath.get(img.storage_path);
       if (!url) continue;
-      const entry = (imagesByMoment[img.moment_id] ??= { paths: [], urls: [] });
+      const entry = (imagesByMoment[img.moment_id] ??= { paths: [], urls: [], thumbs: [] });
       entry.paths.push(img.storage_path);
       entry.urls.push(url);
+      entry.thumbs.push(urlByPath.get(thumbPathOf(img.storage_path)) ?? url);
     }
 
     setMoments(
@@ -83,6 +89,7 @@ export function useMoments() {
         couple_id: m.couple_id,
         created_at: m.created_at,
         images: imagesByMoment[m.id]?.urls ?? [],
+        thumbs: imagesByMoment[m.id]?.thumbs ?? [],
         imagePaths: imagesByMoment[m.id]?.paths ?? [],
         createdByName: (m.creator as { display_name: string } | null)?.display_name || "Unknown",
       }))
@@ -131,7 +138,11 @@ export function useMoments() {
           const file = await compressImage(original);
           const ext = file.name.split(".").pop()?.toLowerCase() || "jpg";
           const path = `${profile.couple_id}/${momentId}/${crypto.randomUUID()}.${ext}`;
+          const thumb = await makeThumbnail(file);
           const { error } = await supabase.storage.from(BUCKET).upload(path, file, { contentType: file.type });
+          if (!error && thumb) {
+            await supabase.storage.from(BUCKET).upload(thumbPathOf(path), thumb, { contentType: "image/jpeg" });
+          }
           if (!error) {
             await supabase.from("moment_images").insert({ moment_id: momentId, storage_path: path });
           }
@@ -186,7 +197,7 @@ export function useMoments() {
       if (error) throw error;
 
       if (input.removedImagePaths.length > 0) {
-        await supabase.storage.from(BUCKET).remove(input.removedImagePaths);
+        await supabase.storage.from(BUCKET).remove([...input.removedImagePaths, ...input.removedImagePaths.map(thumbPathOf)]);
         await supabase.from("moment_images").delete().eq("moment_id", id).in("storage_path", input.removedImagePaths);
       }
 
@@ -201,7 +212,7 @@ export function useMoments() {
       const { data: images } = await supabase.from("moment_images").select("storage_path").eq("moment_id", id);
 
       if (images && images.length > 0) {
-        await supabase.storage.from(BUCKET).remove(images.map((i) => i.storage_path));
+        await supabase.storage.from(BUCKET).remove(images.flatMap((i) => [i.storage_path, thumbPathOf(i.storage_path)]));
       }
 
       await supabase.from("moments").delete().eq("id", id);

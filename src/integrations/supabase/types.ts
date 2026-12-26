@@ -199,12 +199,14 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      accept_couple_invite: { Args: { p_invite_id: string }; Returns: undefined }
       create_couple_and_invite: {
         Args: { p_invitee_email: string }
         Returns: Json
       }
       get_user_couple_id: { Args: Record<PropertyKey, never>; Returns: string }
       is_couple_member: { Args: { p_couple_id: string }; Returns: boolean }
+      leave_couple: { Args: Record<PropertyKey, never>; Returns: undefined }
     }
     Enums: {
       [_ in never]: never

@@ -67,19 +67,8 @@ export function PartnerLink() {
   const acceptInvite = async (invite: any) => {
     setAccepting(true);
     try {
-      // Link self to the couple
-      const { error: profileErr } = await supabase
-        .from("profiles")
-        .update({ couple_id: invite.couple_id })
-        .eq("id", user!.id);
-      if (profileErr) throw profileErr;
-
-      // Update invite status
-      const { error: inviteErr } = await supabase
-        .from("couple_invites")
-        .update({ status: "accepted" })
-        .eq("id", invite.id);
-      if (inviteErr) throw inviteErr;
+      const { error } = await supabase.rpc("accept_couple_invite", { p_invite_id: invite.id });
+      if (error) throw error;
 
       await refreshProfile();
       toast({ title: "You're linked! 💕", description: "You can now share moments together." });

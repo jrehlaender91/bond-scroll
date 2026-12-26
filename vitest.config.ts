@@ -2,6 +2,9 @@ import { defineConfig } from "vitest/config";
 import react from "@vitejs/plugin-react-swc";
 import path from "path";
 
+// Dates must be right west of UTC; tests that run in UTC would hide off-by-one-day bugs.
+process.env.TZ = "America/Monterrey";
+
 export default defineConfig({
   plugins: [react()],
   test: {

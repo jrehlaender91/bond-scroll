@@ -226,20 +226,8 @@ export function EditProfileDialog({ open, onOpenChange }: EditProfileDialogProps
                     onClick={async () => {
                       setUnlinking(true);
                       try {
-                        const coupleId = profile!.couple_id!;
-                        // Clean up invites for this couple
-                        await supabase
-                          .from("couple_invites")
-                          .update({ status: "expired" })
-                          .eq("couple_id", coupleId);
-                        // Unlink both partners
-                        const { error } = await supabase
-                          .from("profiles")
-                          .update({ couple_id: null })
-                          .eq("couple_id", coupleId);
+                        const { error } = await supabase.rpc("leave_couple");
                         if (error) throw error;
-                        // Delete couple record
-                        await supabase.from("couples").delete().eq("id", coupleId);
                         await refreshProfile();
                         onOpenChange(false);
                         toast({ title: "Unlinked", description: "You've been unlinked from your partner." });

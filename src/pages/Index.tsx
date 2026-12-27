@@ -11,6 +11,7 @@ import { PartnerLink } from "@/components/PartnerLink";
 import { EditProfileDialog } from "@/components/EditProfileDialog";
 import { OnThisDay } from "@/components/OnThisDay";
 import { parseLocalDate } from "@/lib/dates";
+import { useToday } from "@/hooks/useToday";
 import { useMoments, type MomentWithImages } from "@/hooks/useMoments";
 import { useAuth } from "@/hooks/useAuth";
 import { supabase } from "@/integrations/supabase/client";
@@ -23,7 +24,15 @@ const Index = () => {
   const [partnerName, setPartnerName] = useState<string>("");
   const [editingMoment, setEditingMoment] = useState<MomentWithImages | null>(null);
   const [profileOpen, setProfileOpen] = useState(false);
-  const [selectedYear, setSelectedYear] = useState<number>(new Date().getFullYear());
+  const today = useToday();
+  const currentYear = Number(today.slice(0, 4));
+  const [selectedYear, setSelectedYear] = useState<number>(currentYear);
+  // New Year while the app was open: move along to the new year, unless an older one was picked on purpose.
+  const [shownYear, setShownYear] = useState(currentYear);
+  if (shownYear !== currentYear) {
+    setShownYear(currentYear);
+    if (selectedYear === shownYear) setSelectedYear(currentYear);
+  }
   const [query, setQuery] = useState("");
   const [scrollTarget, setScrollTarget] = useState<string | null>(null);
 
@@ -44,9 +53,9 @@ const Index = () => {
   // Derive available years from moments
   const availableYears = useMemo(() => {
     const years = new Set(moments.map((m) => parseLocalDate(m.moment_date).getFullYear()));
-    years.add(new Date().getFullYear()); // always include current year
+    years.add(currentYear); // always include current year
     return Array.from(years).sort((a, b) => b - a);
-  }, [moments]);
+  }, [moments, currentYear]);
 
   // Filter moments by selected year
   const yearMoments = useMemo(

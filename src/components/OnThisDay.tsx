@@ -4,6 +4,7 @@ import { History } from "lucide-react";
 import { format } from "date-fns";
 import type { MomentWithImages } from "@/hooks/useMoments";
 import { parseLocalDate } from "@/lib/dates";
+import { useToday } from "@/hooks/useToday";
 
 // How many days around today's date still count as "this week" in past years.
 const WINDOW_DAYS = 3;
@@ -39,10 +40,8 @@ interface OnThisDayProps {
 }
 
 export function OnThisDay({ moments, onOpen }: OnThisDayProps) {
-  const memories = useMemo(() => {
-    const now = new Date();
-    return findMemories(moments, new Date(now.getFullYear(), now.getMonth(), now.getDate()));
-  }, [moments]);
+  const today = useToday();
+  const memories = useMemo(() => findMemories(moments, parseLocalDate(today)), [moments, today]);
 
   if (memories.length === 0) return null;
 
